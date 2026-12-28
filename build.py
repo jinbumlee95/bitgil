@@ -1,5 +1,5 @@
 """public/의 화면과 tires.json으로 dist/에 정적 페이지를 만든다: 첫 화면, 타이어별, 크기별."""
-import html, json, os, re, shutil, sys
+import hashlib, html, json, os, re, shutil, sys
 from urllib.parse import quote
 from collections import defaultdict
 from datetime import datetime, timezone
@@ -32,7 +32,11 @@ def size_list(s, up):
         if ts: out += f'<dt>{g}등급 <span>1등급보다 약 {round(dist(g) - dist(1))}m 더</span></dt><dd>' + ', '.join(f'<a href="{up}t/{slug(t["name"])}/">{E(t["name"])}</a>' + (" (여름용)" if t["summer"] else "") for t in ts) + '</dd>' if g > 1 else f'<dt>1등급 <span>가장 빨리 서요</span></dt><dd>' + ', '.join(f'<a href="{up}t/{slug(t["name"])}/">{E(t["name"])}</a>' + (" (여름용)" if t["summer"] else "") for t in ts) + '</dd>'
     return f'<dl class="grades">{out}</dl>'
 
-TPL = open('public/index.html').read()
+# 브라우저가 파일을 10분씩 들고 있어서, 내용이 바뀌면 주소도 바뀌게 버전을 붙인다. 새 배포와 예전 파일이 섞이지 않는다.
+CODE = ('style.css', 'app.js', 'brake.js', 'load.js', 'tires.json')
+VER = hashlib.sha256(b''.join(open('public/' + f, 'rb').read() for f in CODE)).hexdigest()[:8]
+stamp = lambda x: re.sub(r'''((?:style\.css|(?:app|brake|load)\.js|tires\.json))(?=["'])''', rf'\1?v={VER}', x)
+TPL = stamp(open('public/index.html').read())
 def found(s):
     """AI가 빗길에 좋다고 한 제품과 실제 등급"""
     w = [t for t in T if t['wet']]
@@ -100,6 +104,7 @@ def main():
     shutil.rmtree('dist', ignore_errors=True); os.makedirs('dist')
     for f in ('style.css', 'app.js', 'brake.js', 'load.js', 'tires.json', 'og.png', 'og-snow.png'):
         if os.path.exists('public/' + f): shutil.copy('public/' + f, 'dist/' + f)
+    open('dist/app.js', 'w').write(stamp(open('public/app.js').read()))
     urls = []
     s0 = '235/55R19'; a, b = (next(t for t in by[s0] if t['name'] == n) for n in ('크루젠 HP51', '익스트림콘택트 DWS06+')) if {'크루젠 HP51', '익스트림콘택트 DWS06+'} <= {t['name'] for t in by[s0]} else (by[s0][0], rival(by[s0][0], s0))
     links = '<section class="index"><details><summary>크기별로 보기</summary><p class="links">' + ' '.join(f'<a href="s/{sslug(s)}/">{s}</a>' for s in sorted(PAGED, key=lambda s: -len(by[s]))[:24]) + '</p></details><details><summary>타이어별로 보기</summary><p class="links">' + ' '.join(f'<a href="t/{slug(t["name"])}/">{E(t["name"])}</a>' for t in T) + '</p></details></section>'
