@@ -98,7 +98,7 @@ function after() {
     const g1 = gradeOf(better, size);
     $('#next-h').textContent = `${size}에는 ${g1}등급도 있어요`;
     $('#next-p').textContent = `${better.name}, 약 ${Math.round(stopDistance(best, kmh) - stopDistance(g1, kmh))}m 더 먼저 서요.${better.summer ? ' 여름용이라 겨울엔 맞지 않아요.' : ''}`;
-  } else { $('#next-h').textContent = `이 크기에선 ${best}등급이 최고예요`; $('#next-p').textContent = `AI가 추천한 제품끼리 견줬어요.${[0, 1].some((i) => tire(i).summer && grade(i) === best) ? ' 여름용은 겨울에 맞지 않아요.' : ''}`; }
+  } else { $('#next-h').textContent = `이 크기에선 ${best}등급이 최고예요`; $('#next-p').textContent = `이 크기의 AI 추천 ${have.length + 2}개를 견줬어요.${[0, 1].some((i) => tire(i).summer && grade(i) === best) ? ' 여름용은 겨울에 맞지 않아요.' : ''}`; }
   if (better) $('#swap').textContent = top[0] ? `${gradeOf(better, size)}등급 끼워 보기` : '다른 등급 끼워 보기';
   else $('#swap').textContent = '다른 크기도 그럴까?';
   $('.cta').className = $('#swap').hidden ? 'cta' : 'cta two';
