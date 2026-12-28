@@ -3,7 +3,7 @@
 AI가 추천한 타이어 두 개를 빗길에 나란히 달리게 하고, 브레이크를 밟아 어느 쪽이 더 밀리는지 보는 웹입니다.
 타이어 가게에서 견적 두 개를 놓고 고를 때 씁니다.
 
-- 써 보기: https://jinbumlee95.github.io/bitgil/
+- 써 보기: https://www.jblee.app/bitgil/
 - 출처: GenRank.com
 
 ## 왜 만들었나
