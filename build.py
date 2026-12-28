@@ -32,12 +32,26 @@ def size_list(s, up):
     return f'<dl class="grades">{out}</dl>'
 
 TPL = open('public/index.html').read()
+def found(s):
+    """AI가 빗길에 좋다고 한 제품과 실제 등급"""
+    w = [t for t in T if t['wet']]
+    if len(w) < 4: return ''
+    def mode(t):
+        c = defaultdict(int)
+        for k in t['sizes']: c[grade(t, k)] += 1
+        return max(c, key=lambda g: (c[g], g))
+    low = sum(mode(t) >= 3 for t in w); one = sum(mode(t) == 1 for t in w)
+    rows = ''.join(f'<li><button type="button"><b class="g g{grade(t, s)}">{grade(t, s)}</b><span>{E(t["name"])}<small>{E(t["quote"]["ai"])}: “{E(t["quote"]["text"])}”</small></span></button></li>' for t in sorted((t for t in w if s in t['sizes']), key=lambda t: grade(t, s)))
+    tail = f'1등급이 가장 많은 제품은 {one}개예요.' if one else '1등급이 가장 많은 제품은 하나도 없어요.'
+    return f'<section><h2>“빗길에 좋다”던 {len(w)}개 중<br>{low}개는 3·4등급</h2><p>AI가 답에서 빗길에 좋다고 한 타이어를 공식 젖은 노면 등급과 맞춰 봤어요. 1등급이 가장 잘 서고 4등급이 가장 낮아요. 등록된 크기에서 가장 많은 등급으로 셌고, {tail}</p><p id="wet-size">{s}에서는 이래요. 누르면 오른쪽 차에 끼워요.</p><ul id="wet">{rows}</ul><p class="note">시험에서 잘 선 제품도 제조사가 등급을 낮춰 신고했을 수 있어요. 그래서 AI가 틀렸다는 뜻이 아니라, 가게에 한 번 더 물어볼 이유예요.</p></section>'
+
 def page(path, title, desc, name, s, a, b, extra):
     up = '../' * path.count('/')
     x = TPL
     for k, v in {'TITLE': E(title), 'DESC': E(desc), 'URL': f'{SITE}/{quote(path)}', 'SITE': SITE, 'UP': up, 'NAME': name, 'SIZE': s, 'A': E(a['name']), 'B': E(b['name']),
                  'SIZEOPT': f'<option>{s}</option>', 'AOPT': f'<option>{E(a["name"])}</option>', 'BOPT': f'<option>{E(b["name"])}</option>',
-                 'SAID': said(a, s) + said(b, s), 'EXTRA': extra, 'WEEK': D['week']}.items(): x = x.replace('{{' + k + '}}', v)
+                 'HOME': '' if path else ' data-home="1"', 'FOUND': found(s) if not path.startswith('t/') else '',
+                 'LINE': '둘 다 AI가 빗길에 좋다던 타이어.<br>브레이크를 밟아 보세요.' if a['wet'] and b['wet'] else '비 오는 길, 시속 80km.<br>브레이크를 밟아 보세요.', 'SAID': said(a, s) + said(b, s), 'EXTRA': extra, 'WEEK': D['week']}.items(): x = x.replace('{{' + k + '}}', v)
     if '{{' in x: sys.exit('채우지 않은 자리: ' + path)
     os.makedirs('dist/' + path, exist_ok=True); open(f'dist/{path}index.html', 'w').write(x)
     return f'{SITE}/{quote(path)}'
@@ -49,12 +63,12 @@ def rival(t, s):
 
 def main():
     shutil.rmtree('dist', ignore_errors=True); os.makedirs('dist')
-    for f in ('style.css', 'app.js', 'brake.js', 'tires.json', 'og.png'):
+    for f in ('style.css', 'app.js', 'brake.js', 'load.js', 'tires.json', 'og.png'):
         if os.path.exists('public/' + f): shutil.copy('public/' + f, 'dist/' + f)
     urls = []
-    s0 = '235/55R19'; a, b = (next(t for t in by[s0] if t['name'] == n) for n in ('로디안 GTX', '다이나프로 HP3')) if {'로디안 GTX', '다이나프로 HP3'} <= {t['name'] for t in by[s0]} else (by[s0][0], rival(by[s0][0], s0))
+    s0 = '235/55R19'; a, b = (next(t for t in by[s0] if t['name'] == n) for n in ('크루젠 HP51', '익스트림콘택트 DWS06+')) if {'크루젠 HP51', '익스트림콘택트 DWS06+'} <= {t['name'] for t in by[s0]} else (by[s0][0], rival(by[s0][0], s0))
     links = '<h2>크기별로 보기</h2><p class="links">' + ' '.join(f'<a href="s/{sslug(s)}/">{s}</a>' for s in sorted(PAGED, key=lambda s: -len(by[s]))[:24]) + '</p><h2>타이어별로 보기</h2><p class="links">' + ' '.join(f'<a href="t/{slug(t["name"])}/">{E(t["name"])}</a>' for t in T) + '</p>'
-    urls.append(page('', '빗길 몇 미터 | AI가 추천한 타이어로 브레이크 밟아 보기', 'AI가 추천한 타이어 두 개를 빗길에 나란히 달리게 하고 브레이크를 밟아 보세요. 내 타이어 크기의 공식 젖은 노면 등급으로 몇 미터 더 밀리는지 보여줘요.', '빗길 몇 미터', s0, a, b, links))
+    urls.append(page('', '빗길 몇 미터 | AI가 빗길에 좋다던 타이어, 진짜 먼저 설까', 'AI가 추천한 타이어 두 개를 빗길에 나란히 달리게 하고 브레이크를 밟아 보세요. 내 타이어 크기의 공식 젖은 노면 등급으로 몇 미터 더 밀리는지 보여줘요.', '빗길 몇 미터', s0, a, b, links))
     for t in T:
         ss = [s for s in t['sizes'] if len(by[s]) > 1]
         if not ss: continue

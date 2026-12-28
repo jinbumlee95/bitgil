@@ -19,7 +19,21 @@ T = [
  ('투란자 콰이어트트랙', B, r'QuietTrack', r'QUIETTRACK'), ('데스티네이션 LE3', B, r'LE3', r'DESTINATIONLE3'), ('신투라토 올시즌 SF2', P, r'SF2', r'SF2$'), ('어슈어런스 맥스가드 SUV', G, r'맥스가드 SUV', r'MAXGUARDSUV'),
 ]
 # 여름용. 눈길과 영하에 맞지 않아 화면에서 경고하고, 추천 순서도 뒤로 미룬다.
-SUMMER = {'엑스타 스포츠', '파일럿 스포츠 EV', '파일럿 스포츠 5', '파일럿 스포츠 4S', '맥스콘택트 MC7', '에코콘택트 6', '프라이머시 5'}
+SUMMER = {'엑스타 스포츠', '파일럿 스포츠 EV', '파일럿 스포츠 5', '파일럿 스포츠 4S', '맥스콘택트 MC7', '에코콘택트 6', '프라이머시 5', '프라이머시 SUV+'}
+# AI가 빗길(젖은 노면)에 좋다고 말한 대목. 사람이 답변 원문의 앞뒤를 읽고 어느 제품 이야기인지 확인해 적었다.
+# 새 주 답변에 같은 문장이 없으면 그 제품은 목록에서 빠진다.
+PRAISE = [
+ ('크루젠 HP51', 'Gemini', 'tires-offer-value-price-ko', '빗길 제동력과 정숙성, 승차감의 밸런스가 매우 뛰어납니다.'),
+ ('익스트림콘택트 DWS06+', '네이버 AI탭', 'car-tires-ko', '젖은 노면 성능을 중시한다면 콘티넨탈 익스트림 콘택트 DWS06 플러스'),
+ ('로디안 GTX', 'Gemini', 'tires-offer-value-price-ko', '마른 노면 및 젖은 노면 제동력 등 안전 관련 지표에서 우수한 성적을 거둔 모델입니다.'),
+ ('데스티네이션 LE3', '네이버 AI 브리핑', 'tires-offer-value-price-ko', '우수한 내마모성과 안정적인 빗길 주행'),
+ ('다이나프로 HPX', '구글 AI 개요', 'vehicles-tires-best-general', '계측 테스트에서도 우수한 젖은 노면 제동 성능을 기록했습니다.'),
+ ('프라이머시 투어 A/S', 'Gemini', 'vehicles-tires-best-general-2', '젖은 노면 제동력이 우수해 수입차 오너들이 가장 선호하는 타이어 중 하나입니다.'),
+ ('벤투스 S2 AS', 'Claude', 'tires-offer-value-price-ko', '마른 노면과 젖은 노면 제동, 핸들링에서 최고 수준의 결과를 냈습니다.'),
+ ('키너지 ST AS', 'Gemini', 'tires-offer-value-price-ko', '기존의 보급형 모델보다 젖은 노면 접지력과 마모 내구성, 고속 안정성이 대폭 개선되어 나온 사계절용 타이어입니다.'),
+ ('프라이머시 SUV+', 'ChatGPT', 'vehicles-tires-best-general', '프리미엄·젖은 노면 성능 중시: 미쉐린 프라이머시 SUV+'),
+ ('에코콘택트 6', 'Claude', 'vehicles-tires-best-general-3', '저구름저항과 젖은 노면·마른 노면 그립의 균형이 좋은 편이라고 평가됩니다.'),
+]
 KW = {'마제스티 X': r'마제스티 ?X|TA92', '엔프리즈 S': r"엔프리즈 S|N'Priz S", '크루젠 GT 프로': r'GT ?(Pro|PRO|프로)', '크로스클라이밋 2': r'크로스 ?클라이밋 ?2|CrossClimate ?2', '프라이머시 투어 A/S': r'프라이머시 투어', '익스트림콘택트 DWS06+': r'DWS06', '솔루스 TA51+': r'TA51\+', '아이온 에보 AS': r'아이온 에보 AS(?! SUV)|iON evo AS(?! SUV)', '로디안 GTX': r'로디안 GTX(?! EV)'}
 MODEL = {'claude-haiku-5.5': 'Claude', 'gemini-3.5-flash-lite': 'Gemini', 'gpt-6-luna': 'ChatGPT', 'google-ai-overview': '구글 AI 개요', 'naver-ai-mode': '네이버 AI탭', 'naver-ai-overview': '네이버 AI 브리핑'}
 norm = lambda s: re.sub(r'[^A-Z0-9+]', '', s.upper())
@@ -49,8 +63,12 @@ def main():
                     if re.search(kw, s) and 20 <= len(s) <= 120 and re.search(r'[다요]\.$', s) and '|' not in s and not re.search('상세 페이지|이동합니다|유튜브', s):
                         quotes.append({'text': s, 'ai': MODEL[r['model_id'].split('/')[-1]], 'q': q['text'], 'slug': q['slug'], 'wet': bool(re.search('빗길|젖은', s))})
         quotes.sort(key=lambda x: (not x['wet'], not re.search('하나만|추천', x['text']), len(x['text'])))
+        praise = next(({'text': p[3], 'ai': p[1], 'q': q['text'], 'slug': q['slug']} for p in PRAISE if p[0] == name for q, r in ans
+                       if q['slug'] == p[2] and MODEL[r['model_id'].split('/')[-1]] == p[1] and p[3] in clean(r['response_text'])), None)
+        if praise: quotes.insert(0, praise)
+        elif any(p[0] == name for p in PRAISE): print('칭찬 문장 없음', name)
         q0 = hit[0]
-        out.append({'name': name, 'maker': {C: '콘티넨탈'}.get(co, co), 'said': len(hit), 'summer': name in SUMMER, 'quote': quotes[0] if quotes else {'text': None, 'ai': MODEL[q0[1]['model_id'].split('/')[-1]], 'q': q0[0]['text'], 'slug': q0[0]['slug']}, 'sizes': {k: sorted(v) for k, v in sorted(sizes.items())}})
+        out.append({'name': name, 'maker': {C: '콘티넨탈'}.get(co, co), 'said': len(hit), 'summer': name in SUMMER, 'wet': bool(praise), 'quote': quotes[0] if quotes else {'text': None, 'ai': MODEL[q0[1]['model_id'].split('/')[-1]], 'q': q0[0]['text'], 'slug': q0[0]['slug']}, 'sizes': {k: sorted(v) for k, v in sorted(sizes.items())}})
     out.sort(key=lambda x: -x['said'])
     json.dump({'week': d['meta']['week_start'], 'answers': len(ans), 'tires': out}, open('public/tires.json', 'w'), ensure_ascii=False, separators=(',', ':'))
     by = defaultdict(list)
@@ -59,5 +77,6 @@ def main():
     print(len(out), '제품', len(by), '크기')
     for s, v in sorted(by.items(), key=lambda x: -len(x[1]))[:8]: print(s, len(v), v)
     print('한 크기에 등급이 둘 이상', sum(len(g) > 1 for t in out for g in t['sizes'].values()), '/', sum(len(t['sizes']) for t in out))
-    for t in out[:14]: print(t['said'], t['name'], '|', t['quote']['ai'], t['quote']['text'])
+    print('빗길 칭찬', [(t['name'], sorted({max(v) for v in t['sizes'].values()})) for t in out if t['wet']])
+    for t in out[:3]: print(t['said'], t['name'], '|', t['quote']['ai'], t['quote']['text'])
 if __name__ == '__main__': main()

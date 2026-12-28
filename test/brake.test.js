@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { load, isStale } from '../public/load.js';
 import { stopDistance, stopTime, travelled, verdict, gradeOf } from '../public/brake.js';
 const D = JSON.parse(readFileSync(new URL('../public/tires.json', import.meta.url)));
 const by = (n) => D.tires.find((t) => t.name === n);
@@ -22,4 +23,18 @@ test('제조사 페이지에서 직접 본 값과 같다', { skip: !by('다이�
 });
 test('모든 제품에 질문 링크가 있고 등급은 1~4다', () => {
   for (const t of D.tires) { assert.ok(t.quote.slug && t.quote.ai, t.name); for (const g of Object.values(t.sizes).flat()) assert.ok(g >= 1 && g <= 4); }
+});
+test('속도가 두 배면 제동거리는 네 배다', () => assert.ok(Math.abs(stopDistance(3, 100) / stopDistance(3, 50) - 4) < 1e-9));
+test('느린 응답, 실패, 빈 자료를 구분해 알린다', async () => {
+  const ok = (d) => async () => ({ ok: true, json: async () => d });
+  assert.equal((await load('x', { get: ok({ tires: [1] }) })).tires.length, 1);
+  await assert.rejects(load('x', { get: ok({ tires: [] }) }), /비어/);
+  await assert.rejects(load('x', { get: async () => ({ ok: false, status: 503 }) }), /503/);
+  await assert.rejects(load('x', { get: async () => { throw new TypeError('x'); } }), /인터넷/);
+  let slow = 0;
+  await load('x', { slow: 5, onSlow: () => { slow++; }, get: () => new Promise((r) => { setTimeout(() => r({ ok: true, json: async () => ({ tires: [1] }) }), 30); }) });
+  assert.equal(slow, 1);
+});
+test('9일이 지난 자료는 오래됐다고 본다', () => {
+  assert.equal(isStale('2026-12-27', Date.parse('2027-01-03')), false); assert.equal(isStale('2026-12-27', Date.parse('2027-01-06')), true);
 });
