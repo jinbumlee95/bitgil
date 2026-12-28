@@ -92,7 +92,11 @@ function after() {
   $('.cta').className = better ? 'cta two' : 'cta';
   $('#next').hidden = false;
 }
-async function share() { const url = new URL(shareUrl(), location.href).href, text = $('#line').innerText.replace(/\n/g, ' '); if (navigator.share) { try { await navigator.share({ title: document.title, text, url }); } catch { /* 닫음 */ } } else copy(`${text} ${url}`, '결과 주소를 복사했어요.'); }
+async function share() {
+  const url = new URL(shareUrl(), location.href).href, text = $('#line').innerText.replace(/\n/g, ' '), plain = () => copy(`${text} ${url}`, '결과 주소를 복사했어요.');
+  if (!navigator.share) return plain();
+  try { await navigator.share({ title: document.title, text, url }); } catch (e) { if (e.name !== 'AbortError') plain(); } // 직접 닫았을 때만 조용히 넘어간다
+}
 async function copy(text, ok) { try { await navigator.clipboard.writeText(text); $('#told').textContent = ok; } catch { $('#told').textContent = text; } }
 
 // 내 타이어: 이 기기에만 저장하고, 다시 오면 새 추천과 견줘 준다.
