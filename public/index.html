@@ -10,16 +10,16 @@
 <meta property="og:title" content="{{TITLE}}">
 <meta property="og:description" content="{{DESC}}">
 <meta property="og:url" content="{{URL}}">
-<meta property="og:image" content="{{SITE}}/og.png">
+<meta property="og:image" content="{{SITE}}/{{OG}}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#20242a">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%232b2f36'/%3E%3Crect x='11' y='5' width='10' height='22' rx='3' fill='%23f2b522'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="{{UP}}style.css">
 <script type="module" src="{{UP}}app.js"></script>
 </head>
-<body data-size="{{SIZE}}" data-a="{{A}}" data-b="{{B}}"{{HOME}}>
+<body data-size="{{SIZE}}" data-a="{{A}}" data-b="{{B}}" data-mode="{{MODE}}"{{HOME}}>
 <main>
-<header class="bar"><p class="name">{{NAME}}</p><p class="set"><select id="size" aria-label="내 타이어 크기">{{SIZEOPT}}</select><select id="kmh" aria-label="달리는 속도"><option value="50">50km</option><option value="80" selected>80km</option><option value="100">100km</option></select></p></header>
+<header class="bar"><nav class="mode" aria-label="노면">{{NAV}}</nav><p class="name">{{NAME}}</p><p class="set"><!--set--><select id="size" aria-label="내 타이어 크기">{{SIZEOPT}}</select><select id="kmh" aria-label="달리는 속도"><option value="50">50km</option><option value="80" selected>80km</option><option value="100">100km</option></select><!--/set--></p></header>
 <div class="say">
 <h1 id="line" aria-live="polite">{{LINE}}</h1>
 <p id="what">{{WHAT}}</p>
@@ -30,14 +30,14 @@
 <div id="fail" role="alert" hidden></div>
 </div>
 <div class="sheet">
-<div class="pick">
+<div class="pick"><!--pick-->
 <div><label class="c0"><span id="na">{{A}}</span><select id="a" aria-label="왼쪽 차 타이어">{{AOPT}}</select></label><p id="ra"></p></div>
 <div><label class="c1"><span id="nb">{{B}}</span><select id="b" aria-label="오른쪽 차 타이어">{{BOPT}}</select></label><p id="rb"></p></div>
-</div>
+<!--/pick--></div>
 <div class="cta"><button id="pedal" type="button">브레이크 밟기</button><button id="swap" type="button" hidden></button></div>
 </div>
 </div>
-<div class="why">
+<div class="why"><!--why-->
 <p id="stale" role="status" hidden></p>
 <p id="mine-now" hidden></p>
 <section id="next" hidden>
@@ -65,7 +65,7 @@
 <p>등급별 최소 제동력으로 어림한 거리예요. 실제로는 차와 노면, 닳은 정도에 따라 달라요.</p>
 <p>출처: GenRank.com(<span id="week">{{WEEK}}</span> 주), <a href="https://www.data.go.kr/data/15045272/fileData.do">한국에너지공단</a>(2026-04-20), <a href="https://www.hankooktire.com/kr/ko/help-support/warranty/labeling.html">한국타이어 등급 안내</a>. 겨울용은 자료가 적어 뺐어요.</p>
 </footer>
-</div>
+<!--/why--></div>
 </main>
 </body>
 </html>

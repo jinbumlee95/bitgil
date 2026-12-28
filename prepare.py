@@ -79,4 +79,17 @@ def main():
     print('한 크기에 등급이 둘 이상', sum(len(g) > 1 for t in out for g in t['sizes'].values()), '/', sum(len(t['sizes']) for t in out))
     print('빗길 칭찬', [(t['name'], sorted({max(v) for v in t['sizes'].values()})) for t in out if t['wet']])
     for t in out[:3]: print(t['said'], t['name'], '|', t['quote']['ai'], t['quote']['text'])
-if __name__ == '__main__': main()
+
+# 겨울 질문의 답에 이름이 나온 스노우 타이어. 답변 원문을 읽고 표기를 확인한 제품군만 센다.
+WINTER = [('윈터 아이셉트', '한국타이어', r'아이\s?셉트|i\*?\s?cept'), ('윈터크래프트', '금호타이어', r'윈터\s?크래프트|wintercraft'), ('윈가드', '넥센타이어', r'윈\s?가드|win\s?guard'),
+          ('엑스아이스', '미쉐린', r'x-?\s?ice|(?:엑스|x)[-\s]?아이스'), ('알핀', '미쉐린', r'알핀|\balpin\b'), ('바이킹콘택트', '콘티넨탈', r'바이킹|viking'),
+          ('윈터콘택트', '콘티넨탈', r'윈터\s?콘택트|wintercontact'), ('소토제로', '피렐리', r'소토\s?제로|sottozero'), ('블리작', '브리지스톤', r'블리[작자]|blizzak')]
+def winter():
+    d = json.load(open('data/genrank.json')); q = next((q for q in d['results'] if q['question']['slug'] == 'tires-winter-driving-ko'), None)
+    a = [r['response_text'] for r in q['responses'] if r.get('response_text')] if q else []
+    if not a: return print('겨울 질문의 답이 없어 지난 자료를 둔다')
+    n = lambda p: sum(bool(re.search(p, t, re.I)) for t in a)
+    out = {'week': d['meta']['week_start'], 'q': q['question']['text'], 'slug': q['question']['slug'], 'answers': len(a), 'mark': n('3PMSF'), 'chain': n('체인'),
+           'tires': sorted(({'name': k, 'maker': m, 'said': n(p)} for k, m, p in WINTER if n(p)), key=lambda t: -t['said'])}
+    json.dump(out, open('public/snow.json', 'w'), ensure_ascii=False, separators=(',', ':')); print('겨울', out)
+if __name__ == '__main__': main(); winter()

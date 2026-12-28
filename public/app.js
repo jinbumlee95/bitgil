@@ -1,10 +1,10 @@
-import { stopDistance, stopTime, travelled, gradeOf, verdict } from './brake.js';
+import { stopDistance, gradeOf, verdict, along, timeFor, SNOW } from './brake.js';
 import { load, isStale } from './load.js';
 const $ = (s) => document.querySelector(s);
 const el = (t, p = {}, ...k) => { const n = Object.assign(document.createElement(t), p); n.append(...k); return n; };
 const cv = $('#c'), g = cv.getContext('2d');
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const here = new URLSearchParams(location.search), base = document.body.dataset;
+const here = new URLSearchParams(location.search), base = document.body.dataset, snow = base.mode === 'snow'; // 눈길 화면은 시험값 두 개만 쓴다
 const YELLOW = '#ffc52e', FONT = '"Apple SD Gothic Neo","Noto Sans KR",sans-serif';
 const store = { get() { try { return JSON.parse(localStorage.getItem('bitgil')); } catch { return null; } }, set(v) { try { localStorage.setItem('bitgil', JSON.stringify(v)); return true; } catch { return false; } } };
 
@@ -13,19 +13,22 @@ let state = 'load', from = 0, startX = 0, now = 0, W = 0, HH = 0, signalAt = 0, 
 const tire = (i) => D.tires.find((t) => t.name === pair[i]);
 const grade = (i) => gradeOf(tire(i), size);
 const v = () => kmh / 3.6;
+const stopAt = (i) => (snow ? SNOW.dist[i] : stopDistance(grade(i), kmh));
 
 const badge = (n) => el('b', { className: `g g${n}`, textContent: `${n}등급` });
 function line(s) { $('#line').replaceChildren(...s.split('\n').flatMap((x, i) => (i ? [el('br'), x] : [x]))); }
-const opening = () => { line('빗길에서\n어느 쪽이 먼저 설까요?'); $('#what').textContent = tire(0).wet && tire(1).wet ? '둘 다 AI가 빗길에 좋다던 타이어예요' : '둘 다 AI가 추천한 타이어예요'; };
+const opening = () => { if (snow) { line('눈길에서\n어느 쪽이 먼저 설까요?'); $('#what').textContent = '시속 40km, 한국타이어 시험 기준'; return; } line('빗길에서\n어느 쪽이 먼저 설까요?'); $('#what').textContent = tire(0).wet && tire(1).wet ? '둘 다 AI가 빗길에 좋다던 타이어예요' : '둘 다 AI가 추천한 타이어예요'; };
 function arm() { signalAt = calm ? Infinity : now + 2.5 + Math.random() * 2.5; }
 // 시트의 두 칸: 멈추기 전에는 등급을 가려 두고, 멈추면 등급과 거리를 보여 준다.
-function result(open) { ['#ra', '#rb'].forEach((q, i) => $(q).replaceChildren(open ? badge(grade(i)) : el('b', { className: 'g', textContent: '?등급' }), el('em', { textContent: open ? `${Math.round(stopDistance(grade(i), kmh))}m` : '' }))); }
+function result(open) {
+  if (snow) { ['#ra', '#rb'].forEach((q, i) => $(q).replaceChildren(el('b', { className: open ? `g g${i ? 1 : 3}` : 'g', textContent: open ? ['조심', '알맞아요'][i] : '눈길 ?' }), el('em', { textContent: open ? `${stopAt(i).toFixed(1)}m` : '' }))); return; }
+  ['#ra', '#rb'].forEach((q, i) => $(q).replaceChildren(open ? badge(grade(i)) : el('b', { className: 'g', textContent: '?등급' }), el('em', { textContent: open ? `${Math.round(stopDistance(grade(i), kmh))}m` : '' }))); }
 function reset() {
   state = 'run'; from = now; startX = 0; reaction = null; arm(); opening();
   $('#pedal').textContent = '브레이크 밟기'; $('#pedal').disabled = false; $('.cta').className = 'cta';
-  $('#next').hidden = $('#swap').hidden = true; result(false); $('#told').textContent = '';
+  if (!snow) $('#next').hidden = true; $('#swap').hidden = true; result(false); $('#told').textContent = '';
 }
-const shareUrl = () => `${location.pathname}?${new URLSearchParams({ s: size, a: pair[0], b: pair[1], v: kmh })}`;
+const shareUrl = () => (snow ? location.pathname : `${location.pathname}?${new URLSearchParams({ s: size, a: pair[0], b: pair[1], v: kmh })}`);
 
 function fill() {
   const have = D.tires.filter((t) => t.sizes[size]);
@@ -66,11 +69,11 @@ function brake() {
 }
 function done() {
   state = 'stop'; $('#pedal').textContent = '다시 밟기';
-  const r = verdict(tire(0), tire(1), size, kmh);
+  const r = snow ? { gap: Math.round(SNOW.dist[0] - SNOW.dist[1]), longer: 0 } : verdict(tire(0), tire(1), size, kmh);
   line(r.gap ? `${pair[r.longer]},\n약 ${r.gap}m 더 밀렸어요` : `둘 다 ${grade(0)}등급이라\n차이를 알 수 없어요`);
   $('#what').textContent = !r.gap ? '다른 타이어로 다시 밟아 보세요' : r.gap >= 5 ? `승용차 약 ${Math.round(r.gap / 4.6)}대 길이예요` : '짧아도 횡단보도 앞에선 커요';
   result(true);
-  after();
+  if (snow) { $('#swap').textContent = '내 타이어는 괜찮을까?'; $('#swap').hidden = false; $('.cta').className = 'cta two'; } else after();
 }
 // 멈춘 뒤 이어서 할 일
 function after() {
@@ -89,6 +92,7 @@ function after() {
   $('.cta').className = better ? 'cta two' : 'cta';
   $('#next').hidden = false;
 }
+async function share() { const url = new URL(shareUrl(), location.href).href, text = $('#line').innerText.replace(/\n/g, ' '); if (navigator.share) { try { await navigator.share({ title: document.title, text, url }); } catch { /* 닫음 */ } } else copy(`${text} ${url}`, '결과 주소를 복사했어요.'); }
 async function copy(text, ok) { try { await navigator.clipboard.writeText(text); $('#told').textContent = ok; } catch { $('#told').textContent = text; } }
 
 // 내 타이어: 이 기기에만 저장하고, 다시 오면 새 추천과 견줘 준다.
@@ -159,8 +163,8 @@ function draw(tm) {
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   let t = now - from;
   if (state === 'brake' && calm) t = 99;
-  const D2 = [0, 1].map((i) => stopDistance(grade(i), kmh)), T = [0, 1].map((i) => stopTime(grade(i), kmh));
-  const x = [0, 1].map((i) => (state === 'run' ? (calm ? 0 : v() * t) : startX + (state === 'stop' ? D2[i] : travelled(grade(i), t, kmh))));
+  const D2 = [0, 1].map(stopAt), T = D2.map((d) => timeFor(d, kmh));
+  const x = [0, 1].map((i) => (state === 'run' ? (calm ? 0 : v() * t) : startX + (state === 'stop' ? D2[i] : along(D2[i], t, kmh))));
   if (state === 'brake' && t >= Math.max(...T)) done();
   const lit = state === 'run' && now >= signalAt;
   if (lit && !cv.dataset.lit) { cv.dataset.lit = 1; line('빨간불!\n지금 밟으세요'); }
@@ -168,25 +172,35 @@ function draw(tm) {
   if (lit && now > signalAt + 3) { arm(); opening(); }
   const gap = Math.abs(D2[0] - D2[1]), cam = Math.min(...x), end = HH - LAP - 18, m = Math.min((end - TOP - 14) / (Math.max(9, gap) + 4.6), 30), foot = end - 4.6 * m;
   const Y = (wx) => foot - (wx - cam) * m, mid = W / 2, side = Math.max(0, (W - 420) / 2), L = side, R = W - side, lane = (R - L) / 2;
-  // 젖은 아스팔트
-  g.fillStyle = '#1b1f24'; g.fillRect(0, 0, W, HH);
-  const wet = g.createLinearGradient(L, 0, R, 0); for (const [p, c] of [[0, '#2a2f36'], [.25, '#39414b'], [.5, '#2b3038'], [.75, '#39414b'], [1, '#2a2f36']]) wet.addColorStop(p, c);
-  g.fillStyle = wet; g.fillRect(L, 0, R - L, HH);
-  const roll = (cam * m) % 256; g.save(); g.translate(0, roll - 256); g.scale(.5, .5); g.fillStyle = g.createPattern(grain, 'repeat'); g.fillRect(0, 0, W * 2, (HH + 256) * 2); g.restore();
   const lo = cam - (HH - foot) / m - 2, hi = cam + foot / m + 2;
-  g.fillStyle = 'rgba(244,246,248,.86)'; g.fillRect(L + 10, 0, 4, HH); g.fillRect(R - 14, 0, 4, HH);
+  // 젖은 아스팔트, 눈길에서는 다져진 눈과 바퀴 자국
+  const [edge, dark, pale] = snow ? ['#74808e', '#5d6977', '#6d7a89'] : ['#1b1f24', '#2a2f36', '#39414b'];
+  g.fillStyle = edge; g.fillRect(0, 0, W, HH);
+  const wet = g.createLinearGradient(L, 0, R, 0); for (const [p, c] of [[0, dark], [.25, pale], [.5, dark], [.75, pale], [1, dark]]) wet.addColorStop(p, c);
+  g.fillStyle = wet; g.fillRect(L, 0, R - L, HH);
+  if (snow) {
+    for (const c of [mid - lane / 2, mid + lane / 2]) for (const p of [-.36, .36]) { const u = c + 1.95 * m * p, z = .5 * m, k = g.createLinearGradient(u - z, 0, u + z, 0); k.addColorStop(0, 'rgba(40,48,58,0)'); k.addColorStop(.5, 'rgba(40,48,58,.5)'); k.addColorStop(1, 'rgba(40,48,58,0)'); g.fillStyle = k; g.fillRect(u - z, 0, z * 2, HH); }
+    // 길가에 밀어 둔 눈
+    const bank = (e, d, base, tone) => { g.fillStyle = tone; g.beginPath(); g.moveTo(e, 0); for (let y = 0; y <= HH + 6; y += 6) { const w = cam + (foot - y) / m; g.lineTo(e + d * (base + Math.sin(w * .9 + e) * 5 + Math.sin(w * 2.3 + d) * 3), y); } g.lineTo(e, HH); g.fill(); };
+    for (const [e, d] of [[L, 1], [R, -1]]) { bank(e, d, 26, 'rgba(226,234,242,.28)'); bank(e, d, 15, 'rgba(238,243,248,.75)'); if (side) { g.fillStyle = 'rgba(238,243,248,.75)'; g.fillRect(d > 0 ? 0 : R, 0, side, HH); } }
+  }
+  const roll = (cam * m) % 256; g.save(); g.translate(0, roll - 256); g.scale(.5, .5); g.fillStyle = g.createPattern(grain, 'repeat'); g.fillRect(0, 0, W * 2, (HH + 256) * 2); g.restore();
+  g.fillStyle = `rgba(244,246,248,${snow ? .3 : .86})`; g.fillRect(L + 10, 0, 4, HH); g.fillRect(R - 14, 0, 4, HH);
   for (let k = Math.floor(lo / 8) * 8; k < hi; k += 8) g.fillRect(mid - 2, Y(k + 3), 4, 3 * m);
   const short = startX + Math.min(...D2), slow = D2[0] < D2[1] ? 0 : 1, at = (i) => mid + (i ? lane / 2 : -lane / 2);
+  if (snow) g.fillStyle = 'rgba(248,250,252,.62)';
   if (state !== 'run') { // 먼저 선 차 바로 앞의 횡단보도와 거리 눈금
     const n = Math.round((R - L - 44) / 32), w = (R - L - 44) / (n * 2 - 1);
     for (let k = 0; k < n; k++) g.fillRect(L + 22 + k * w * 2, Y(short + 4.2), w, 3 * m);
     g.font = `600 12px ${FONT}`; g.textAlign = 'left'; g.fillStyle = 'rgba(255,255,255,.55)';
     for (let d = 10; d <= 110; d += 10) { const y = Y(startX + d); if (y > TOP + 8 && y < end && !(state === 'stop' && !slow && y < Y(short)) && (y < Y(short + 4.6) - 4 || y > Y(short + 1.2) + 8)) { g.fillRect(L + 14, y, 8, 2); g.fillText(`${d}m`, L + 27, y + 5); } }
   }
-  g.strokeStyle = '#dce8f5'; g.lineWidth = 1; // 물이 튀는 자리
-  for (let k = 0; k < 34; k++) {
-    const life = (now * 1.7 + k * 0.37) % 1, seed = Math.floor(now * 1.7 + k * 0.37) * 97 + k * 131;
-    g.globalAlpha = (1 - life) * .3; g.beginPath(); g.ellipse((seed * 7919) % W, (seed * 6101) % HH, 1 + life * 9, .5 + life * 5, 0, 0, 7); g.stroke();
+  if (!snow) {
+    g.strokeStyle = '#dce8f5'; g.lineWidth = 1; // 물이 튀는 자리
+    for (let k = 0; k < 34; k++) {
+      const life = (now * 1.7 + k * 0.37) % 1, seed = Math.floor(now * 1.7 + k * 0.37) * 97 + k * 131;
+      g.globalAlpha = (1 - life) * .3; g.beginPath(); g.ellipse((seed * 7919) % W, (seed * 6101) % HH, 1 + life * 9, .5 + life * 5, 0, 0, 7); g.stroke();
+    }
   }
   g.globalAlpha = 1;
   const bodies = []; // 빛을 먼저, 제목 뒤 그늘을 그다음, 차를 마지막에 그린다
@@ -209,9 +223,19 @@ function draw(tm) {
     if (inside) { const e = (room - big * 1.25) / 2; g.fillRect(bx - 2, y0, 4, e); g.fillRect(bx - 2, cw - e, 4, e); }
     g.textAlign = 'center'; g.font = `800 ${big}px ${FONT}`; g.fillText(`${Math.round(gap)}m`, bx, inside ? (y0 + cw) / 2 + big * .36 : y0 - 12);
   }
-  g.strokeStyle = 'rgba(214,228,242,.2)'; g.lineWidth = 1; g.beginPath(); // 빗줄기
-  for (let k = 0; k < 42; k++) { const p = (now * 2.6 + k * .618) % 1, rx = (k * 97.3) % (W + 40), len = 18 + (k % 5) * 7, y = p * (HH + 80) - 40; g.moveTo(rx - p * 18, y); g.lineTo(rx - p * 18 - len * .1, y + len); }
-  g.stroke();
+  if (snow) { // 눈송이
+    g.fillStyle = '#fff';
+    const rnd = (n) => { const q = Math.sin(n * 127.1) * 43758.5453; return q - Math.floor(q); };
+    for (let k = 1; k <= 110; k++) {
+      const z = .8 + rnd(k) * 2.2, p = (now * (.07 + z * .05) + rnd(k + 500)) % 1, y = p * (HH + 20) - 10, sx = rnd(k + 900) * (W + 60) + Math.sin(now * .7 + k) * 12 - p * 40;
+      g.globalAlpha = (.3 + z * .2) * (y < TOP ? .3 : 1); g.beginPath(); g.arc(sx, y, z, 0, 7); g.fill();
+    }
+    g.globalAlpha = 1;
+  } else {
+    g.strokeStyle = 'rgba(214,228,242,.2)'; g.lineWidth = 1; g.beginPath(); // 빗줄기
+    for (let k = 0; k < 42; k++) { const p = (now * 2.6 + k * .618) % 1, rx = (k * 97.3) % (W + 40), len = 18 + (k % 5) * 7, y = p * (HH + 80) - 40; g.moveTo(rx - p * 18, y); g.lineTo(rx - p * 18 - len * .1, y + len); }
+    g.stroke();
+  }
   if (state !== 'stop') { // 신호등
     const lx = TOP > 60 ? W - 20 - 88 : mid - 44, stopLit = lit || state === 'brake';
     g.fillStyle = '#0c0e10'; g.beginPath(); g.roundRect(lx, lampY, 88, 34, 17); g.fill();
@@ -221,6 +245,10 @@ function draw(tm) {
   requestAnimationFrame(draw);
 }
 
+function bindSnow() {
+  $('#pedal').addEventListener('click', brake); $('#link').addEventListener('click', share);
+  $('#swap').addEventListener('click', () => $('#check').scrollIntoView({ behavior: calm ? 'auto' : 'smooth' }));
+}
 function bind() {
   $('#size').addEventListener('change', (e) => { touched = true; size = e.target.value; fill(); mine(); });
   $('#kmh').addEventListener('change', (e) => { touched = true; kmh = +e.target.value; fill(); });
@@ -228,12 +256,13 @@ function bind() {
   $('#pedal').addEventListener('click', brake);
   $('#swap').addEventListener('click', () => { touched = true; pair[grade(0) <= grade(1) ? 1 : 0] = better.name; fill(); toTop(); });
   $('#ask').addEventListener('click', () => { const n = Math.min(grade(0), grade(1), better ? gradeOf(better, size) : 9); copy(`${size} 크기로 젖은 노면 ${n}등급인 타이어 있나요? ${pair[0]}는 ${grade(0)}등급, ${pair[1]}는 ${grade(1)}등급으로 등록돼 있더라고요. 사계절용인지도 알려 주세요.`, '복사했어요.'); });
-  $('#link').addEventListener('click', async () => { const url = new URL(shareUrl(), location.href).href, text = $('#line').innerText.replace(/\n/g, ' '); if (navigator.share) { try { await navigator.share({ title: '빗길 몇 미터', text, url }); } catch { /* 닫음 */ } } else copy(`${text} ${url}`, '결과 주소를 복사했어요.'); });
+  $('#link').addEventListener('click', share);
   $('#mine-save').addEventListener('click', () => { const ok = store.set({ size, tire: $('#mine-t').value, week: D.week, seen: D.tires.filter((t) => t.sizes[size]).map((t) => t.name) }); mine(); $('#mine-told').textContent = ok ? '저장했어요.' : '이 브라우저에서는 저장할 수 없어요.'; });
   $('#mine-del').addEventListener('click', () => { try { localStorage.removeItem('bitgil'); } catch { /* 없음 */ } mine(); $('#mine-told').textContent = '지웠어요.'; });
   $('#mine-cal').addEventListener('click', calendar);
 }
 
+const go = () => requestAnimationFrame((t) => { now = t / 1000; from = now; arm(); draw(t); });
 async function start() {
   $('#fail').hidden = true; $('#fail').replaceChildren(); $('#pedal').disabled = true; $('#pedal').textContent = '타이어 끼우는 중';
   try { D = await load(new URL('tires.json', import.meta.url), { onSlow: () => { $('#pedal').textContent = '조금 느려요. 기다려 주세요'; } }); }
@@ -245,6 +274,6 @@ async function start() {
   $('#kmh').value = kmh; $('#week').textContent = D.week;
   if (isStale(D.week)) { $('#stale').textContent = `${D.week} 주 자료예요. 새 자료를 기다리고 있어요.`; $('#stale').hidden = false; }
   fill(); mine();
-  requestAnimationFrame((t) => { now = t / 1000; from = now; arm(); draw(t); });
+  go();
 }
-bind(); start();
+if (snow) { kmh = SNOW.kmh; pair = SNOW.names; bindSnow(); reset(); go(); } else { bind(); start(); }

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { load, isStale } from '../public/load.js';
-import { stopDistance, stopTime, travelled, verdict, gradeOf } from '../public/brake.js';
+import { stopDistance, stopTime, travelled, verdict, gradeOf, along, timeFor, SNOW } from '../public/brake.js';
 const D = JSON.parse(readFileSync(new URL('../public/tires.json', import.meta.url)));
 const by = (n) => D.tires.find((t) => t.name === n);
 test('1등급과 4등급의 차이가 제조사 안내 범위(최대 18m, 30%) 안에 있다', () => {
@@ -37,4 +37,12 @@ test('느린 응답, 실패, 빈 자료를 구분해 알린다', async () => {
 });
 test('9일이 지난 자료는 오래됐다고 본다', () => {
   assert.equal(isStale('2026-12-27', Date.parse('2027-01-03')), false); assert.equal(isStale('2026-12-27', Date.parse('2027-01-06')), true);
+});
+test('눈길은 시험한 거리에서 정확히 멈춘다', () => {
+  for (const d of SNOW.dist) { assert.equal(along(d, 99, SNOW.kmh), d); assert.ok(Math.abs(along(d, timeFor(d, SNOW.kmh) - 1e-6, SNOW.kmh) - d) < 0.01); }
+  assert.equal(Math.round(SNOW.dist[0] - SNOW.dist[1]), 19);
+});
+test('겨울 답변에서 센 수는 답변 수를 넘지 않는다', () => {
+  const S = JSON.parse(readFileSync(new URL('../public/snow.json', import.meta.url)));
+  assert.ok(S.answers > 0 && S.mark <= S.answers && S.chain <= S.answers); for (const t of S.tires) assert.ok(t.said >= 1 && t.said <= S.answers, t.name);
 });

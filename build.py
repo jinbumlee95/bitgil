@@ -50,13 +50,45 @@ def found(s):
 def page(path, title, desc, name, s, a, b, extra):
     up = '../' * path.count('/')
     x = TPL
-    for k, v in {'TITLE': E(title), 'DESC': E(desc), 'URL': f'{SITE}/{quote(path)}', 'SITE': SITE, 'UP': up, 'NAME': name, 'SIZE': s, 'A': E(a['name']), 'B': E(b['name']),
+    for k, v in {'OG': 'og.png', 'MODE': 'rain', 'NAV': nav(up, False), 'TITLE': E(title), 'DESC': E(desc), 'URL': f'{SITE}/{quote(path)}', 'SITE': SITE, 'UP': up, 'NAME': name, 'SIZE': s, 'A': E(a['name']), 'B': E(b['name']),
                  'SIZEOPT': f'<option>{s}</option>', 'AOPT': f'<option>{E(a["name"])}</option>', 'BOPT': f'<option>{E(b["name"])}</option>',
                  'HOME': '' if path else ' data-home="1"', 'FOUND': found(s) if not path.startswith('t/') else '',
                  'LINE': '빗길에서<br>어느 쪽이 먼저 설까요?', 'WHAT': '둘 다 AI가 빗길에 좋다던 타이어예요' if a['wet'] and b['wet'] else '둘 다 AI가 추천한 타이어예요', 'SAID': said(a, s) + said(b, s), 'EXTRA': extra, 'WEEK': D['week']}.items(): x = x.replace('{{' + k + '}}', v)
     if '{{' in x: sys.exit('채우지 않은 자리: ' + path)
-    os.makedirs('dist/' + path, exist_ok=True); open(f'dist/{path}index.html', 'w').write(x)
+    os.makedirs('dist/' + path, exist_ok=True); open(f'dist/{path}index.html', 'w').write(re.sub(r'<!--/?\w+-->', '', x))
     return f'{SITE}/{quote(path)}'
+
+GEAR = [ # 눈길에서 쓸 수 있는지: 등급 색, 판정, 이름, 한 줄 안내
+    (1, '알맞아요', '스노우 타이어', '네 바퀴 모두 끼워요.'),
+    (2, '가능', '올웨더', '눈송이 표시가 있는 것만. 빙판은 조심해요.'),
+    (3, '조심', '사계절용', 'M+S 글자는 눈길 인증이 아니에요.'),
+    (4, '안 돼요', '여름용', '추우면 고무가 굳어 접지력이 떨어져요.'),
+    (0, '눈 위에서만', '스노체인', '30km/h 아래로 달리고, 눈이 없으면 바로 벗겨요.')]
+MARK = '<svg viewBox="0 0 120 96" role="img" aria-label="산봉우리 세 개 안에 눈송이가 있는 표시"><path d="M6 90 30 40l10 13L60 8l20 45 10-13 24 50Z" fill="none" stroke="currentColor" stroke-width="6" stroke-linejoin="round"/><g stroke="currentColor" stroke-width="4" stroke-linecap="round">' + ''.join(f'<g transform="rotate({a} 60 60)"><path d="M60 60V41M60 48l-5-5M60 48l5-5"/></g>' for a in range(0, 360, 60)) + '</g></svg>'
+def nav(up, snow):
+    on = ' aria-current="page"'
+    return f'<a href="{up or "./"}"{"" if snow else on}>빗길</a><a href="{up}snow/"{on if snow else ""}>눈길</a>'
+def snow_page():
+    w = json.load(open('public/snow.json')); n = w['answers']
+    q = f'<a href="https://www.genrank.com/ko-kr/q/{w["slug"]}">“{E(w["q"])}”</a>'
+    pick = ''.join(f'<div><p class="tag c{i}">{k}</p><p id="r{"ab"[i]}"></p></div>' for i, k in enumerate(('사계절용', '스노우 타이어')))
+    gear = ''.join(f'<li><b class="g g{g}">{v}</b><span>{k}<small>{s}</small></span></li>' for g, v, k, s in GEAR)
+    tires = ''.join(f'<li><span>{E(t["name"])}<small>{E(t["maker"])}</small></span><em>{t["said"]}개</em></li>' for t in w['tires'])
+    chain = '스노체인은 한 번도 나오지 않았어요.' if not w['chain'] else f'스노체인은 {w["chain"]}개 답에 나왔어요.'
+    why = f'''<section id="check"><h2>내 타이어로 눈길,<br>괜찮을까요?</h2><ul class="gear">{gear}</ul><p class="tip">차마다 달라요. 체인은 차 설명서를 먼저 보세요.</p><p class="acts one"><button id="link" type="button">결과 보내기</button></p><p id="told" role="status"></p></section>
+<section class="mark"><h2>{"AI " + str(n) + "개가 모두<br>말한 표시" if w["mark"] == n else f"AI {n}개 중 {w['mark']}개가<br>말한 표시"}</h2><div>{MARK}<p>타이어 옆면에서 찾아보세요. 눈길 시험을 통과했다는 뜻이에요. 빙판까지 보장하지는 않아요.</p></div></section>
+<section><h2>AI가 말한 스노우 타이어</h2><p>{q}에 답한 AI {n}개 중 몇 개가 말했는지 셌어요. {chain}</p><ul class="gear">{tires}</ul></section>
+<footer><p>한국타이어가 시속 40km 눈길에서 시험한 거리예요. 실제로는 차와 노면, 기온에 따라 달라요.</p>
+<p>출처: GenRank.com({w["week"]} 주), <a href="https://www.newsis.com/view/NISX20261224_0003922942">한국타이어 시험(뉴시스)</a>, <a href="https://inews24.com/view/2015902">눈길 표시(아이뉴스24)</a>, <a href="https://ownersmanual.hyundai.com/full_webhelp/DN8HEV/2026/ko_KR/id6d1ea5987c0.html">체인(현대차 설명서)</a></p></footer>'''
+    x = TPL
+    for k, v in {'set': '<span>시속 40km</span>', 'pick': pick, 'why': why}.items():
+        x, c = re.subn(f'<!--{k}-->.*?<!--/{k}-->', lambda m: v, x, flags=re.S)
+        if c != 1: sys.exit('눈길 화면 자리 없음: ' + k)
+    for k, v in {'OG': 'og-snow.png', 'MODE': 'snow', 'NAV': nav('../', True), 'TITLE': '눈길 몇 미터 | 스노우 타이어와 사계절 타이어, 어느 쪽이 먼저 설까', 'DESC': '시속 40km 눈길에서 브레이크를 밟아 보세요. 스노우 타이어와 사계절용의 차이, 올웨더와 스노체인을 눈길에서 써도 되는지 알려 줘요.',
+                 'URL': f'{SITE}/snow/', 'SITE': SITE, 'UP': '../', 'NAME': '<a href="./">몇 미터</a>', 'SIZE': '', 'A': '사계절용', 'B': '스노우 타이어', 'HOME': '', 'LINE': '눈길에서<br>어느 쪽이 먼저 설까요?', 'WHAT': '시속 40km, 한국타이어 시험 기준'}.items(): x = x.replace('{{' + k + '}}', v)
+    if '{{' in x: sys.exit('채우지 않은 자리: snow/')
+    os.makedirs('dist/snow', exist_ok=True); open('dist/snow/index.html', 'w').write(x)
+    return f'{SITE}/snow/'
 
 def rival(t, s):
     """같은 크기에서 등급이 다른, 가장 자주 추천된 제품"""
@@ -65,12 +97,13 @@ def rival(t, s):
 
 def main():
     shutil.rmtree('dist', ignore_errors=True); os.makedirs('dist')
-    for f in ('style.css', 'app.js', 'brake.js', 'load.js', 'tires.json', 'og.png'):
+    for f in ('style.css', 'app.js', 'brake.js', 'load.js', 'tires.json', 'og.png', 'og-snow.png'):
         if os.path.exists('public/' + f): shutil.copy('public/' + f, 'dist/' + f)
     urls = []
     s0 = '235/55R19'; a, b = (next(t for t in by[s0] if t['name'] == n) for n in ('크루젠 HP51', '익스트림콘택트 DWS06+')) if {'크루젠 HP51', '익스트림콘택트 DWS06+'} <= {t['name'] for t in by[s0]} else (by[s0][0], rival(by[s0][0], s0))
     links = '<section class="index"><details><summary>크기별로 보기</summary><p class="links">' + ' '.join(f'<a href="s/{sslug(s)}/">{s}</a>' for s in sorted(PAGED, key=lambda s: -len(by[s]))[:24]) + '</p></details><details><summary>타이어별로 보기</summary><p class="links">' + ' '.join(f'<a href="t/{slug(t["name"])}/">{E(t["name"])}</a>' for t in T) + '</p></details></section>'
-    urls.append(page('', '빗길 몇 미터 | AI가 빗길에 좋다던 타이어, 진짜 먼저 설까', 'AI가 추천한 타이어 두 개를 빗길에 나란히 달리게 하고 브레이크를 밟아 보세요. 내 타이어 크기의 공식 젖은 노면 등급으로 몇 미터 더 밀리는지 보여줘요.', '빗길 몇 미터', s0, a, b, links))
+    urls.append(page('', '빗길 몇 미터 | AI가 빗길에 좋다던 타이어, 진짜 먼저 설까', 'AI가 추천한 타이어 두 개를 빗길에 나란히 달리게 하고 브레이크를 밟아 보세요. 내 타이어 크기의 공식 젖은 노면 등급으로 몇 미터 더 밀리는지 보여줘요.', '몇 미터', s0, a, b, links))
+    urls.append(snow_page())
     for t in T:
         ss = [s for s in t['sizes'] if len(by[s]) > 1]
         if not ss: continue
@@ -79,11 +112,11 @@ def main():
         for k in t['sizes']: cnt[grade(t, k)].append(k)
         top = ', '.join(f'{g}등급 {len(v)}개' for g, v in sorted(cnt.items()))
         ex = f'<section><h2>{E(t["name"])}, 크기마다 달라요</h2><p>{len(t["sizes"])}개 크기 중 {top}</p><dl class="grades">' + ''.join(f'<dt>{g}등급</dt><dd>' + ', '.join(f'<a href="../../s/{sslug(k)}/">{k}</a>' if k in PAGED else k for k in sorted(v, key=lambda k: (k[-2:], k))) + '</dd>' for g, v in sorted(cnt.items())) + '</dl></section>'
-        urls.append(page(f't/{slug(t["name"])}/', f'{t["name"]} 빗길 등급: {top} | 빗길 몇 미터', f'AI가 추천한 {t["name"]}의 젖은 노면 등급을 크기별로 보고, 다른 타이어와 나란히 브레이크를 밟아 보세요. {top}.', f'<a href="../../">빗길 몇 미터</a><span> / {E(t["name"])}</span>', s, t, r, ex))
+        urls.append(page(f't/{slug(t["name"])}/', f'{t["name"]} 빗길 등급: {top} | 빗길 몇 미터', f'AI가 추천한 {t["name"]}의 젖은 노면 등급을 크기별로 보고, 다른 타이어와 나란히 브레이크를 밟아 보세요. {top}.', f'<a href="../../">몇 미터</a><span> / {E(t["name"])}</span>', s, t, r, ex))
     for s in PAGED:
         ts = by[s]; best = min(grade(t, s) for t in ts); a = ts[0]; b = rival(a, s); n = sum(grade(t, s) == best for t in ts)
         ex = f'<section><h2>{s}에 맞는 AI 추천 타이어</h2><p>{len(ts)}개가 있어요. 여름용은 겨울에 맞지 않아요.</p>' + size_list(s, '../../') + '</section>'
-        urls.append(page(f's/{sslug(s)}/', f'{s} 빗길에 잘 서는 AI 추천 타이어 {len(ts)}개 | 빗길 몇 미터', f'{s} 크기로 등록된 AI 추천 타이어 {len(ts)}개를 공식 젖은 노면 등급으로 나눴어요. 가장 높은 {best}등급은 {n}개예요. 두 개를 골라 브레이크를 밟아 보세요.', f'<a href="../../">빗길 몇 미터</a><span> / {s}</span>', s, a, b, ex))
+        urls.append(page(f's/{sslug(s)}/', f'{s} 빗길에 잘 서는 AI 추천 타이어 {len(ts)}개 | 빗길 몇 미터', f'{s} 크기로 등록된 AI 추천 타이어 {len(ts)}개를 공식 젖은 노면 등급으로 나눴어요. 가장 높은 {best}등급은 {n}개예요. 두 개를 골라 브레이크를 밟아 보세요.', f'<a href="../../">몇 미터</a><span> / {s}</span>', s, a, b, ex))
     open('dist/sitemap.xml', 'w').write('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + ''.join(f'<url><loc>{E(u)}</loc><lastmod>{D["week"]}</lastmod></url>' for u in urls) + '</urlset>')
     open('dist/robots.txt', 'w').write(f'User-agent: *\nAllow: /\nSitemap: {SITE}/sitemap.xml\n'); open('dist/.nojekyll', 'w').close()
     print(len(urls), '페이지')
