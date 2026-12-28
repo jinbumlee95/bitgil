@@ -112,7 +112,7 @@ function mine() {
     fresh.length ? `새로 나온 추천: ${fresh.map((x) => x.name).join(', ')}.` : '');
   if (fresh.length || m.week !== D.week) store.set({ ...m, week: D.week, seen: list.map((x) => x.name) });
 }
-// 아이폰 사파리는 브라우저에서 만든 달력 파일을 열지 못해, build.py가 만든 파일을 연다.
+// build.py가 만든 달력 파일을 연다. 아이폰 사파리에서 일정 추가 화면이 바로 뜬다.
 const calendar = () => { location.href = new URL('tire-check.ics', import.meta.url).href; };
 
 // 위에서 본 차. x는 폭, y는 길이를 1로 본 좌표다.
