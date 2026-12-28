@@ -256,7 +256,7 @@ function bind() {
   ['#a', '#b'].forEach((id, i) => $(id).addEventListener('change', (e) => { touched = true; if (e.target.value === pair[1 - i]) pair[1 - i] = pair[i]; pair[i] = e.target.value; fill(); }));
   $('#pedal').addEventListener('click', brake);
   $('#swap').addEventListener('click', () => { touched = true; pair[grade(0) <= grade(1) ? 1 : 0] = better.name; fill(); toTop(); });
-  $('#ask').addEventListener('click', () => { const n = Math.min(grade(0), grade(1), better ? gradeOf(better, size) : 9); copy(`${size} 크기로 젖은 노면 ${n}등급인 타이어 있나요? ${pair[0]}는 ${grade(0)}등급, ${pair[1]}는 ${grade(1)}등급으로 등록돼 있더라고요. 사계절용인지도 알려 주세요.`, '복사했어요.'); });
+  $('#ask').addEventListener('click', () => { const n = Math.min(grade(0), grade(1), better ? gradeOf(better, size) : 9); copy(`${size} 크기로 젖은 노면 ${n}등급인 타이어 있나요? 등록된 등급은 ${pair[0]} ${grade(0)}등급, ${pair[1]} ${grade(1)}등급이더라고요. 사계절용인지도 알려 주세요.`, '복사했어요.'); });
   $('#link').addEventListener('click', share);
   $('#mine-save').addEventListener('click', () => { const ok = store.set({ size, tire: $('#mine-t').value, week: D.week, seen: D.tires.filter((t) => t.sizes[size]).map((t) => t.name) }); mine(); $('#mine-told').textContent = ok ? '저장했어요.' : '이 브라우저에서는 저장할 수 없어요.'; });
   $('#mine-del').addEventListener('click', () => { try { localStorage.removeItem('bitgil'); } catch { /* 없음 */ } mine(); $('#mine-told').textContent = '지웠어요.'; });
