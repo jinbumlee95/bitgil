@@ -77,6 +77,8 @@ summary::after { content: ""; width: 9px; height: 9px; margin-right: 4px; border
 footer { padding: 28px var(--gutter) 48px; background: var(--fill); font: var(--t-small) var(--font); color: var(--sub); } footer p + p { margin-top: 10px; }
 
 @media (max-width: 599px) { .name span { display: none; } }
+/* 아이폰 사파리는 상태 표시줄을 body 색으로 칠한다. 도로 위쪽 색과 맞춘다. */
+@media (max-width: 899px) { body { background: #1b1f24; } .why { background: var(--paper); } }
 @media (max-width: 384px) { .name { visibility: hidden; } }
 @media (max-width: 359px) { .mode a { min-width: 46px; } .name { font-size: .9375rem; } .bar { gap: 4px; padding: 0 8px 0 16px; } .set select { font-size: .875rem; padding: 0 20px 0 6px; } :root { --t-hero: 700 1.5rem/2rem; } h1 { min-height: 4rem; } .sheet { padding: 16px 16px 14px; } .pick label { font-size: .9375rem; } .pick em { font-size: 1.25rem; } .scene { min-height: 340px; } }
 @media (min-width: 900px) {
