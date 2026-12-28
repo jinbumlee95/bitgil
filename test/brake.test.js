@@ -46,3 +46,18 @@ test('겨울 답변에서 센 수는 답변 수를 넘지 않는다', () => {
   const S = JSON.parse(readFileSync(new URL('../public/snow.json', import.meta.url)));
   assert.ok(S.answers > 0 && S.mark <= S.answers && S.chain <= S.answers); for (const t of S.tires) assert.ok(t.said >= 1 && t.said <= S.answers, t.name);
 });
+test('AI 추천 1위가 꼴찌 등급인 크기 수를 다시 세어도 같다', () => {
+  const count = (skip) => {
+    const by = {}; let n = 0, low = 0, high = 0;
+    for (const t of D.tires) if (!t.summer && t.name !== skip) for (const s of Object.keys(t.sizes)) (by[s] ??= []).push({ said: t.said, g: gradeOf(t, s) });
+    for (const l of Object.values(by)) {
+      const g = l.map((x) => x.g), most = Math.max(...l.map((x) => x.said)), first = l.filter((x) => x.said === most);
+      if (l.length < 3 || new Set(g).size < 2 || first.length > 1) continue;
+      n++; low += first[0].g === Math.max(...g); high += first[0].g === Math.min(...g);
+    }
+    return { n, low, high };
+  };
+  const { n, low, high, luck, lead, rest } = D.top;
+  assert.deepEqual(count(), { n, low, high }); assert.deepEqual(count(lead), { n: rest.n, low: rest.low, high: rest.high }); assert.ok(luck > 0 && luck < n);
+});
+test('지난 3주와 견주는 횟수는 이번 주 횟수를 넘지 않는다', () => { for (const t of D.tires) assert.ok(t.now <= t.said && t.was >= 0, t.name); });

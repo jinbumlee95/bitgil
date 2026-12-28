@@ -17,13 +17,30 @@ PAGED = [s for s in SIZES if len(by[s]) >= 4]
 G = {1: 1.55, 2: 1.4, 3: 1.25, 4: 1.1}
 dist = lambda g: 66 / G[g]
 
+Q = 'https://www.genrank.com/ko-kr/q/'
 def q_link(t):
     q = t['quote']
-    return f'{E(q["ai"])} · 답 {D["answers"]}개 중 {t["said"]}개에 나와요 · <a href="https://www.genrank.com/ko-kr/q/{q["slug"]}" aria-label="“{E(q["q"])}”에 한 답 원문">원문</a>'
+    return f'{D["week"]} 주 답 {D["answers"]}개 중 {t["said"]}개에 나와요 · <a href="{Q}{q["slug"]}" aria-label="“{E(q["q"])}”에 한 {E(q["ai"])} 답 원문">{E(q["ai"])} 원문</a>'
 
 def said(t, s):
     q = t['quote']['text']
     return f'<article><h3>{E(t["name"])} <b class="g g{grade(t, s)}">{grade(t, s)}등급</b>{" <small>여름용</small>" if t["summer"] else ""}</h3><p>{"“" + E(q) + "”" if q else "추천 목록에 이름이 나왔어요."}</p><p class="by">{q_link(t)}</p></article>'
+
+def mode(t):
+    """제품에서 가장 흔한 등급. 같으면 낮은 쪽"""
+    c = defaultdict(int)
+    for k in t['sizes']: c[grade(t, k)] += 1
+    return max(c, key=lambda g: (c[g], g))
+
+def lead(s):
+    """그 크기에서 가장 많이 추천된 제품. 공동 1위면 없다."""
+    m = max(t['said'] for t in by[s]); l = [t for t in by[s] if t['said'] == m]
+    return l[0] if len(l) == 1 else None
+
+def what(a, b, s):
+    l = lead(s)
+    if l in (a, b): return f'{"파란" if l is a else "흰"} 차가 이 크기의 AI 추천 1위예요'
+    return '둘 다 AI가 빗길에 좋다던 타이어예요' if a['wet'] and b['wet'] else '둘 다 AI가 추천한 타이어예요'
 
 def size_list(s, up):
     out = ''
@@ -37,28 +54,42 @@ CODE = ('style.css', 'app.js', 'brake.js', 'load.js', 'tires.json')
 VER = hashlib.sha256(b''.join(open('public/' + f, 'rb').read() for f in CODE)).hexdigest()[:8]
 stamp = lambda x: re.sub(r'''((?:style\.css|(?:app|brake|load)\.js|tires\.json))(?=["'])''', rf'\1?v={VER}', x)
 TPL = stamp(open('public/index.html').read())
-def found(s):
+def top_section():
+    """가장 많이 추천된 제품이 크기마다 몇 등급인지: 타이어 그림 하나가 크기 하나"""
+    k = D['top']; mid = k['n'] - k['low'] - k['high']; r = k['rest']
+    if k['n'] < 30 or k['low'] <= k['luck']: return '' # 새 주 자료에서 이 이야기가 성립하지 않으면 싣지 않는다
+    dots = f'<i class="d4"></i>' * k['low'] + '<i></i>' * mid + '<i class="d1"></i>' * k['high']
+    return f'''<section class="found" id="top"><h2>AI가 가장 많이 추천한 타이어,<br>{k["n"]}개 크기 중 {k["low"]}개에서<br>빗길 등급이 꼴찌예요</h2><p>AI가 추천한 제품끼리 견줬어요. 아무거나 골랐다면 {k["luck"]}개쯤이에요.</p>
+<div class="dots" role="img" aria-label="타이어 크기 {k["n"]}개 중 꼴찌 {k["low"]}개, 중간 {mid}개, 가장 높은 등급 {k["high"]}개">{dots}</div><p class="key"><span class="d4">꼴찌 {k["low"]}</span><span>중간 {mid}</span><span class="d1">가장 높음 {k["high"]}</span></p>
+<p class="tip">타이어 하나가 크기 하나예요. 여름용은 뺐고, 등급이 같으면 함께 꼴찌로 셌어요. {E(k["lead"])} 없이 세도 {r["n"]}개 중 {r["low"]}개예요.</p><p class="tip">{D["week"]} 주 · <a href="https://www.genrank.com/ko-kr/c/products-vehicles-tires">GenRank 타이어 순위</a></p></section>'''
+
+def praise(s):
     """AI가 빗길에 좋다고 한 제품과 실제 등급"""
     w = [t for t in T if t['wet']]
     if len(w) < 4: return ''
-    def mode(t):
-        c = defaultdict(int)
-        for k in t['sizes']: c[grade(t, k)] += 1
-        return max(c, key=lambda g: (c[g], g))
     low = sum(mode(t) >= 3 for t in w)
-    n = defaultdict(int)
-    for t in w: n[mode(t)] += 1
-    chart = '<ol class="dist">' + ''.join(f'<li><span>{"<i></i>" * n[g]}</span><b>{g}등급</b>{n[g]}개</li>' for g in (1, 2, 3, 4)) + '</ol>'
-    rows = ''.join(f'<li><button type="button"><b class="g g{grade(t, s)}">{grade(t, s)}등급</b><span>{E(t["name"])}<small>{E(t["quote"]["ai"])} “{E(t["quote"]["text"])}”</small></span><em>{round(dist(grade(t, s)))}m</em></button></li>' for t in sorted((t for t in w if s in t['sizes']), key=lambda t: grade(t, s)))
-    return f'<section class="found"><h2>AI가 빗길에 좋다던 {len(w)}개,<br>{low}개는 3·4등급이에요</h2><p>1등급이 가장 잘 서는 타이어예요.</p>{chart}<p class="tip">제품마다 가장 많은 등급으로 셌어요.</p><h3 id="wet-size">{s}로 보면</h3><ul id="wet">{rows}</ul><p class="tip">제조사가 등급을 낮춰 신고했을 수도 있어요.</p></section>'
+    rows = ''.join(f'<li><button type="button"><b class="g g{grade(t, s)}">{grade(t, s)}등급</b><span>{E(t["name"])}</span><em>{round(dist(grade(t, s)))}m</em></button><p><span>“{E(t["quote"]["text"])}”</span> <a href="{Q}{t["quote"]["slug"]}">{E(t["quote"]["ai"])} 원문</a></p></li>' for t in sorted((t for t in w if s in t['sizes']), key=lambda t: grade(t, s)))
+    return f'<section><h2>“빗길에 좋다”던 {len(w)}개,<br>{low}개는 3·4등급이에요</h2><p>{D["week"]} 주 AI 답이에요. 누르면 그 타이어로 달려요.</p><h3 id="wet-size">{s}로 보면</h3><ul id="wet">{rows}</ul><p class="tip">제조사가 등급을 낮춰 신고했을 수도 있어요.</p></section>'
+
+def risers():
+    """지난 3주 평균보다 추천이 늘어난 제품"""
+    up = sorted((t for t in T if t['now'] >= 3 and t['now'] - t['was'] >= 1), key=lambda t: t['was'] - t['now'])[:4]
+    if not up: return ''
+    li = ''.join(f'<li><span><a href="{{{{UP}}}}t/{slug(t["name"])}/">{E(t["name"])}</a><small>지난 3주 평균 {t["was"]:g}번</small></span><b class="g g{mode(t)}">주로 {mode(t)}등급</b><em>{t["now"]}번</em></li>' for t in up)
+    return f'<section id="up"><h2>이번 주 추천이<br>늘어난 타이어</h2><p>{D["week"]} 주에 AI가 말한 횟수예요. 매주 월요일 낮 12시에 다시 세요.</p><ul class="gear up">{li}</ul></section>'
+
+def og(path):
+    """페이지마다 다른 공유 그림. tools/og.swift가 만들고, 아직 없으면 기본 그림을 쓴다."""
+    f = 'og/' + hashlib.sha256(path.encode()).hexdigest()[:10] + '.jpg'
+    return f if path and os.path.exists('public/' + f) else 'og.png'
 
 def page(path, title, desc, name, s, a, b, extra):
     up = '../' * path.count('/')
     x = TPL
-    for k, v in {'OG': 'og.png', 'MODE': 'rain', 'NAV': nav(up, False), 'TITLE': E(title), 'DESC': E(desc), 'URL': f'{SITE}/{quote(path)}', 'SITE': SITE, 'UP': up, 'NAME': name, 'SIZE': s, 'A': E(a['name']), 'B': E(b['name']),
+    for k, v in {'FOUND': '' if path.startswith('t/') else (top_section() + praise(s) + risers() if not path else praise(s)), 'OG': og(path), 'MODE': 'rain', 'NAV': nav(up, False), 'TITLE': E(title), 'DESC': E(desc), 'URL': f'{SITE}/{quote(path)}', 'SITE': SITE, 'UP': up, 'NAME': name, 'SIZE': s, 'A': E(a['name']), 'B': E(b['name']),
                  'SIZEOPT': f'<option>{s}</option>', 'AOPT': f'<option>{E(a["name"])}</option>', 'BOPT': f'<option>{E(b["name"])}</option>',
-                 'HOME': '' if path else ' data-home="1"', 'FOUND': found(s) if not path.startswith('t/') else '',
-                 'LINE': '빗길에서<br>어느 쪽이 먼저 설까요?', 'WHAT': '둘 다 AI가 빗길에 좋다던 타이어예요' if a['wet'] and b['wet'] else '둘 다 AI가 추천한 타이어예요', 'SAID': said(a, s) + said(b, s), 'EXTRA': extra, 'WEEK': D['week']}.items(): x = x.replace('{{' + k + '}}', v)
+                 'HOME': '' if path else ' data-home="1"',
+                 'LINE': '빗길에서<br>어느 쪽이 먼저 설까요?', 'WHAT': E(what(a, b, s)), 'SAID': said(a, s) + said(b, s), 'EXTRA': extra, 'WEEK': D['week']}.items(): x = x.replace('{{' + k + '}}', v)
     if '{{' in x: sys.exit('채우지 않은 자리: ' + path)
     os.makedirs('dist/' + path, exist_ok=True); open(f'dist/{path}index.html', 'w').write(re.sub(r'<!--/?\w+-->', '', x))
     return f'{SITE}/{quote(path)}'
@@ -104,20 +135,22 @@ def main():
     shutil.rmtree('dist', ignore_errors=True); os.makedirs('dist')
     for f in ('style.css', 'app.js', 'brake.js', 'load.js', 'tires.json', 'og.png', 'og-snow.png'):
         if os.path.exists('public/' + f): shutil.copy('public/' + f, 'dist/' + f)
+    if os.path.isdir('public/og'): shutil.copytree('public/og', 'dist/og')
     open('dist/app.js', 'w').write(stamp(open('public/app.js').read()))
     urls = []
-    s0 = '235/55R19'; a, b = (next(t for t in by[s0] if t['name'] == n) for n in ('크루젠 HP51', '익스트림콘택트 DWS06+')) if {'크루젠 HP51', '익스트림콘택트 DWS06+'} <= {t['name'] for t in by[s0]} else (by[s0][0], rival(by[s0][0], s0))
+    s0 = '235/55R18'; a = lead(s0) or by[s0][0]; b = next((t for t in sorted(by[s0], key=lambda t: (grade(t, s0), not t['wet'])) if not t['summer'] and grade(t, s0) < grade(a, s0)), rival(a, s0)) # AI 추천 1위와, 더 잘 서는 사계절용
     links = '<section class="index"><details><summary>크기별로 보기</summary><p class="links">' + ' '.join(f'<a href="s/{sslug(s)}/">{s}</a>' for s in sorted(PAGED, key=lambda s: -len(by[s]))[:24]) + '</p></details><details><summary>타이어별로 보기</summary><p class="links">' + ' '.join(f'<a href="t/{slug(t["name"])}/">{E(t["name"])}</a>' for t in T) + '</p></details></section>'
-    urls.append(page('', '빗길 몇 미터 | AI가 빗길에 좋다던 타이어, 진짜 먼저 설까', 'AI가 추천한 타이어 두 개를 빗길에 나란히 달리게 하고 브레이크를 밟아 보세요. 내 타이어 크기의 공식 젖은 노면 등급으로 몇 미터 더 밀리는지 보여줘요.', '몇 미터', s0, a, b, links))
+    urls.append(page('', '빗길 몇 미터 | AI 추천 1위 타이어, 빗길에서 먼저 설까', 'AI가 가장 많이 추천한 타이어를 빗길에 달리게 하고 브레이크를 밟아 보세요. 내 타이어 크기의 공식 젖은 노면 등급으로 몇 미터 더 밀리는지 보여줘요.', '몇 미터', s0, a, b, links))
     urls.append(snow_page())
     for t in T:
         ss = [s for s in t['sizes'] if len(by[s]) > 1]
         if not ss: continue
-        s = max(ss, key=lambda s: (grade(rival(t, s), s) != grade(t, s), len(by[s]))); r = rival(t, s)
+        s = max(ss, key=lambda s: (grade(rival(t, s), s) != grade(t, s), grade(t, s) == mode(t), len(by[s]))); r = rival(t, s) # 그 제품에서 가장 흔한 등급인 크기
         cnt = defaultdict(list)
         for k in t['sizes']: cnt[grade(t, k)].append(k)
         top = ', '.join(f'{g}등급 {len(v)}개' for g, v in sorted(cnt.items()))
-        ex = f'<section><h2>{E(t["name"])}, 크기마다 달라요</h2><p>{len(t["sizes"])}개 크기 중 {top}</p><dl class="grades">' + ''.join(f'<dt>{g}등급</dt><dd>' + ', '.join(f'<a href="../../s/{sslug(k)}/">{k}</a>' if k in PAGED else k for k in sorted(v, key=lambda k: (k[-2:], k))) + '</dd>' for g, v in sorted(cnt.items())) + '</dl></section>'
+        avg = f' 지난 3주 평균은 {t["was"]:g}번이에요.' if t['now'] == t['said'] else ''
+        ex = f'<section><h2>{E(t["name"])}, 크기마다 달라요</h2><p>{len(t["sizes"])}개 크기 중 {top}</p><p class="tip">{D["week"]} 주에 AI가 {t["said"]}번 추천했어요.{avg} <a href="https://www.genrank.com/ko-kr/e/{quote(t["page"])}">GenRank에서 보기</a></p><dl class="grades">' + ''.join(f'<dt>{g}등급</dt><dd>' + ', '.join(f'<a href="../../s/{sslug(k)}/">{k}</a>' if k in PAGED else k for k in sorted(v, key=lambda k: (k[-2:], k))) + '</dd>' for g, v in sorted(cnt.items())) + '</dl></section>'
         urls.append(page(f't/{slug(t["name"])}/', f'{t["name"]} 빗길 등급: {top} | 빗길 몇 미터', f'AI가 추천한 {t["name"]}의 젖은 노면 등급을 크기별로 보고, 다른 타이어와 나란히 브레이크를 밟아 보세요. {top}.', f'<a href="../../">몇 미터</a><span> / {E(t["name"])}</span>', s, t, r, ex))
     for s in PAGED:
         ts = by[s]; best = min(grade(t, s) for t in ts); a = ts[0]; b = rival(a, s); n = sum(grade(t, s) == best for t in ts)

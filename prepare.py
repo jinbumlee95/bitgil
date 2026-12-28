@@ -43,10 +43,38 @@ def clean(s):
     s = re.sub(r'\(\s*\[?[\w.-]+\.(com|kr|net)[^)]*\)|https?://\S+|\[\d+(, ?\d+)*\]|[*#`]|\(\s*\)', '', s)
     return re.sub(r'^\d+\. ', '', re.sub(r'\s+', ' ', s).strip(' -|').strip())
 
+def trend(qs, ai):
+    """이번 주와 지난 3주 평균에 나온 횟수. API의 cells_4w(4주 합계)에서 이번 주를 뺀다. 4주 내내 물은 질문만 견준다."""
+    now = four = 0
+    for q in qs:
+        ids = {e['id'] for e in q['entities'] if re.search(ai, e['name'])}; cell = defaultdict(int); full = set()
+        for c in (q.get('cells_4w') or {}).get('cells', []):
+            if c['trials'] == 4: full.add(c['model_id'])
+            if c['entity_id'] in ids: cell[c['model_id']] = max(cell[c['model_id']], c['mentions'])
+        for r in q['responses']:
+            if r['response_text'] and r['model_id'] in full:
+                now += any(re.search(ai, e['name']) for e in r.get('entities') or []); four += cell[r['model_id']]
+    return now, round(max(0, four - now) / 3, 1)
+
+def top_pick(tires, skip=None):
+    """크기마다 가장 많이 추천된 제품의 등급이 추천 제품 가운데 어디쯤인지 센다.
+    여름용은 빼고, 제품이 3개 이상이며 등급이 갈리고 단독 1위가 있는 크기만 센다. 꼴찌와 1등은 같은 등급이면 함께로 본다."""
+    by = defaultdict(list)
+    for t in tires:
+        if t['summer'] or t['name'] == skip: continue
+        for s, g in t['sizes'].items(): by[s].append((t['said'], max(g)))
+    n = low = high = 0; luck = 0.0
+    for l in by.values():
+        gs = [g for _, g in l]; most = max(c for c, _ in l); lead = [g for c, g in l if c == most]
+        if len(l) < 3 or len(set(gs)) < 2 or len(lead) > 1: continue
+        n += 1; low += lead[0] == max(gs); high += lead[0] == min(gs); luck += gs.count(max(gs)) / len(gs)
+    return {'n': n, 'low': low, 'high': high, 'luck': round(luck)} # luck: 아무 제품이나 골랐을 때 꼴찌일 크기 수
+
 def main():
     rows = [r for r in csv.DictReader(io.StringIO(open('data/kea-tire-20260420.csv', 'rb').read().decode('cp949'))) if r['타이어종류'] != '중대형트럭버스용']
     d = json.load(open('data/genrank.json'))
-    ans = [(q['question'], r) for q in d['results'] if q['question']['slug'] != 'car-wheel-brands' for r in q['responses'] if r['response_text']]
+    qs = [q for q in d['results'] if q['question']['slug'] != 'car-wheel-brands']
+    ans = [(q['question'], r) for q in qs for r in q['responses'] if r['response_text']]
     out = []
     for name, co, ai, off in T:
         sizes = defaultdict(set)
@@ -67,14 +95,15 @@ def main():
                        if q['slug'] == p[2] and MODEL[r['model_id'].split('/')[-1]] == p[1] and p[3] in clean(r['response_text'])), None)
         if praise: quotes.insert(0, praise)
         elif any(p[0] == name for p in PRAISE): print('칭찬 문장 없음', name)
-        q0 = hit[0]
-        out.append({'name': name, 'maker': {C: '콘티넨탈'}.get(co, co), 'said': len(hit), 'summer': name in SUMMER, 'wet': bool(praise), 'quote': quotes[0] if quotes else {'text': None, 'ai': MODEL[q0[1]['model_id'].split('/')[-1]], 'q': q0[0]['text'], 'slug': q0[0]['slug']}, 'sizes': {k: sorted(v) for k, v in sorted(sizes.items())}})
+        q0 = hit[0]; now, was = trend(qs, ai)
+        out.append({'name': name, 'maker': {C: '콘티넨탈'}.get(co, co), 'said': len(hit), 'now': now, 'was': was, 'page': next(e['slug'] for q, r in hit for e in r['entities'] if re.search(ai, e['name'])), 'summer': name in SUMMER, 'wet': bool(praise), 'quote': quotes[0] if quotes else {'text': None, 'ai': MODEL[q0[1]['model_id'].split('/')[-1]], 'q': q0[0]['text'], 'slug': q0[0]['slug']}, 'sizes': {k: sorted(v) for k, v in sorted(sizes.items())}})
     out.sort(key=lambda x: -x['said'])
-    json.dump({'week': d['meta']['week_start'], 'answers': len(ans), 'tires': out}, open('public/tires.json', 'w'), ensure_ascii=False, separators=(',', ':'))
+    lead = out[0]['name']; top = {**top_pick(out), 'lead': lead, 'rest': top_pick(out, lead)}
+    json.dump({'week': d['meta']['week_start'], 'answers': len(ans), 'top': top, 'tires': out}, open('public/tires.json', 'w'), ensure_ascii=False, separators=(',', ':'))
     by = defaultdict(list)
     for t in out:
         for s, g in t['sizes'].items(): by[s].append((t['name'], max(g)))
-    print(len(out), '제품', len(by), '크기')
+    print(len(out), '제품', len(by), '크기', top)
     for s, v in sorted(by.items(), key=lambda x: -len(x[1]))[:8]: print(s, len(v), v)
     print('한 크기에 등급이 둘 이상', sum(len(g) > 1 for t in out for g in t['sizes'].values()), '/', sum(len(t['sizes']) for t in out))
     print('빗길 칭찬', [(t['name'], sorted({max(v) for v in t['sizes'].values()})) for t in out if t['wet']])

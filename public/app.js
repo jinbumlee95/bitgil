@@ -17,12 +17,22 @@ const stopAt = (i) => (snow ? SNOW.dist[i] : stopDistance(grade(i), kmh));
 
 const badge = (n) => el('b', { className: `g g${n}`, textContent: `${n}등급` });
 function line(s) { $('#line').replaceChildren(...s.split('\n').flatMap((x, i) => (i ? [el('br'), x] : [x]))); }
-const opening = () => { if (snow) { line('눈길에서\n어느 쪽이 먼저 설까요?'); $('#what').textContent = '시속 40km, 한국타이어 시험 기준'; return; } line('빗길에서\n어느 쪽이 먼저 설까요?'); $('#what').textContent = tire(0).wet && tire(1).wet ? '둘 다 AI가 빗길에 좋다던 타이어예요' : '둘 다 AI가 추천한 타이어예요'; };
+const opening = () => { if (snow) { line('눈길에서\n어느 쪽이 먼저 설까요?'); $('#what').textContent = '시속 40km, 한국타이어 시험 기준'; return; } line('빗길에서\n어느 쪽이 먼저 설까요?'); $('#what').textContent = hint(); };
+// 그 크기에서 이번 주 가장 많이 추천된 제품의 자리. 공동 1위거나 고른 두 개에 없으면 -1
+function lead() { const have = D.tires.filter((t) => t.sizes[size]), m = Math.max(...have.map((t) => t.said)), l = have.filter((t) => t.said === m); return l.length > 1 ? -1 : pair.indexOf(l[0].name); }
+// 새로 생긴 질문에도 나온 제품은 지난주와 바로 견줄 수 없어 이번 주 횟수만 알린다.
+const trend = (t) => `이번 주 AI 추천 ${t.said}번${t.now === t.said ? `, 지난 3주 평균 ${t.was}번` : ''}`;
+function hint() {
+  const mine = store.get()?.tire, i = lead();
+  if (mine && pair.includes(mine)) return `내 타이어, ${trend(D.tires.find((t) => t.name === mine))}`;
+  if (i >= 0) return `${i ? '흰' : '파란'} 차가 이 크기의 AI 추천 1위예요`;
+  return tire(0).wet && tire(1).wet ? '둘 다 AI가 빗길에 좋다던 타이어예요' : '둘 다 AI가 추천한 타이어예요';
+}
 function arm() { signalAt = calm ? Infinity : now + 2.5 + Math.random() * 2.5; }
 // 시트의 두 칸: 멈추기 전에는 등급을 가려 두고, 멈추면 등급과 거리를 보여 준다.
 function result(open) {
   if (snow) { ['#ra', '#rb'].forEach((q, i) => $(q).replaceChildren(el('b', { className: open ? `g g${i ? 1 : 3}` : 'g', textContent: open ? ['조심', '알맞아요'][i] : '눈길 ?' }), el('em', { textContent: open ? `${stopAt(i).toFixed(1)}m` : '' }))); return; }
-  ['#ra', '#rb'].forEach((q, i) => $(q).replaceChildren(open ? badge(grade(i)) : el('b', { className: 'g', textContent: '?등급' }), el('em', { textContent: open ? `${Math.round(stopDistance(grade(i), kmh))}m` : '' }))); }
+  ['#ra', '#rb'].forEach((q, i) => $(q).replaceChildren(open ? badge(grade(i)) : el('b', { className: 'g', textContent: '?등급' }), open ? el('em', { textContent: `${Math.round(stopDistance(grade(i), kmh))}m` }) : el('small', { textContent: `AI 추천 ${tire(i).said}번` }))); }
 function reset() {
   state = 'run'; from = now; startX = 0; reaction = null; arm(); opening();
   $('#pedal').textContent = '브레이크 밟기'; $('#pedal').disabled = false; $('.cta').className = 'cta';
@@ -30,6 +40,7 @@ function reset() {
 }
 const shareUrl = () => (snow ? location.pathname : `${location.pathname}?${new URLSearchParams({ s: size, a: pair[0], b: pair[1], v: kmh })}`);
 
+const source = (q) => el('a', { href: `https://www.genrank.com/ko-kr/q/${q.slug}`, textContent: `${q.ai} 원문`, ariaLabel: `“${q.q}”에 한 ${q.ai} 답 원문` });
 function fill() {
   const have = D.tires.filter((t) => t.sizes[size]);
   // 고른 제품이 이 크기에 없으면 등급이 서로 다른 두 제품으로 바꾼다.
@@ -41,7 +52,7 @@ function fill() {
     const t = tire(i), q = t.quote;
     return el('article', {}, el('h3', {}, t.name, ' ', badge(grade(i)), t.summer ? el('small', { textContent: ' 여름용' }) : ''),
       el('p', { textContent: q.text ? `“${q.text}”` : '추천 목록에 이름이 나왔어요.' }),
-      el('p', { className: 'by' }, `${q.ai} · 답 ${D.answers}개 중 ${t.said}개에 나와요 · `, el('a', { href: `https://www.genrank.com/ko-kr/q/${q.slug}`, textContent: '원문', ariaLabel: `“${q.q}”에 한 답 원문` })));
+      el('p', { className: 'by' }, `${D.week} 주 답 ${D.answers}개 중 ${t.said}개에 나와요 · `, source(q)));
   }));
   $('#mixed').textContent = [0, 1].filter((i) => tire(i).sizes[size].length > 1).map((i) => `${tire(i).name}: ${tire(i).sizes[size].join('·')}등급이 함께 있어 낮은 쪽으로 쟀어요.`).join(' ');
   praised();
@@ -55,7 +66,7 @@ function praised() {
   const all = D.tires.filter((t) => t.wet), have = all.filter((t) => t.sizes[size]).sort((x, y) => gradeOf(x, size) - gradeOf(y, size));
   $('#wet-size').textContent = have.length ? `${size}로 보면` : `${size}에는 없어요. 크기를 바꿔 보세요.`;
   box.replaceChildren(...have.map((t) => el('li', {}, el('button', { type: 'button', onclick: () => { touched = true; if (pair[0] === t.name) pair[0] = pair[1]; pair[1] = t.name; fill(); toTop(); } },
-    badge(gradeOf(t, size)), el('span', {}, t.name, el('small', { textContent: `${t.quote.ai} “${t.quote.text}”` })), el('em', { textContent: `${Math.round(stopDistance(gradeOf(t, size), kmh))}m` })))));
+    badge(gradeOf(t, size)), el('span', { textContent: t.name }), el('em', { textContent: `${Math.round(stopDistance(gradeOf(t, size), kmh))}m` })), el('p', {}, el('span', { textContent: `“${t.quote.text}”` }), ' ', source(t.quote)))));
 }
 const toTop = () => scrollTo({ top: 0, behavior: calm ? 'auto' : 'smooth' });
 
@@ -71,7 +82,7 @@ function done() {
   state = 'stop'; $('#pedal').textContent = '다시 밟기';
   const r = snow ? { gap: Math.round(SNOW.dist[0] - SNOW.dist[1]), longer: 0 } : verdict(tire(0), tire(1), size, kmh);
   line(r.gap ? `${pair[r.longer]},\n약 ${r.gap}m 더 밀렸어요` : `둘 다 ${grade(0)}등급이라\n차이를 알 수 없어요`);
-  $('#what').textContent = !r.gap ? '다른 타이어로 다시 밟아 보세요' : r.gap >= 5 ? `승용차 약 ${Math.round(r.gap / 4.6)}대 길이예요` : '짧아도 횡단보도 앞에선 커요';
+  $('#what').textContent = !r.gap ? '다른 타이어로 다시 밟아 보세요' : !snow && lead() === r.longer ? `AI 추천 1위가 ${r.gap >= 5 ? `승용차 ${Math.round(r.gap / 4.6)}대만큼` : '횡단보도 하나만큼'} 더 갔어요` : r.gap >= 5 ? `승용차 약 ${Math.round(r.gap / 4.6)}대 길이예요` : '짧아도 횡단보도 앞에선 커요';
   result(true);
   if (snow) { $('#swap').textContent = '내 타이어는 괜찮을까?'; $('#swap').hidden = false; $('.cta').className = 'cta two'; } else after();
 }
@@ -82,20 +93,30 @@ function after() {
   better = top[0] ?? (grade(0) === grade(1) ? have.find((t) => grade(0) !== gradeOf(t, size)) : null) ?? null;
   $('#react').hidden = reaction === null;
   if (reaction !== null) $('#react').textContent = `빨간불에 ${reaction.toFixed(2)}초 만에 밟았어요. 그사이 간 ${Math.round(v() * reaction)}m는 빼고 쟀어요.`;
-  $('#swap').hidden = !better;
+  $('#swap').hidden = !better && !$('#top');
   if (top[0]) {
     const g1 = gradeOf(better, size);
     $('#next-h').textContent = `${size}에는 ${g1}등급도 있어요`;
     $('#next-p').textContent = `${better.name}, 약 ${Math.round(stopDistance(best, kmh) - stopDistance(g1, kmh))}m 더 먼저 서요.${better.summer ? ' 여름용이라 겨울엔 맞지 않아요.' : ''}`;
   } else { $('#next-h').textContent = `이 크기에선 ${best}등급이 최고예요`; $('#next-p').textContent = `AI가 추천한 제품끼리 견줬어요.${[0, 1].some((i) => tire(i).summer && grade(i) === best) ? ' 여름용은 겨울에 맞지 않아요.' : ''}`; }
   if (better) $('#swap').textContent = top[0] ? `${gradeOf(better, size)}등급 끼워 보기` : '다른 등급 끼워 보기';
-  $('.cta').className = better ? 'cta two' : 'cta';
+  else $('#swap').textContent = '다른 크기도 그럴까?';
+  $('.cta').className = $('#swap').hidden ? 'cta' : 'cta two';
   $('#next').hidden = false;
+}
+// 멈춘 도로를 오려 결과 그림 한 장을 만든다.
+async function picture() {
+  const k = cv.width / W, y = Math.max(0, TOP - 6), h = HH - LAP - y; if (state !== 'stop' || h < 80) return null;
+  const c = el('canvas', { width: 1080, height: Math.round(510 + h * 1080 / W) }), p = c.getContext('2d');
+  p.fillStyle = YELLOW; p.fillRect(0, 0, 1080, c.height); p.drawImage(cv, 0, y * k, cv.width, h * k, 0, 510, 1080, c.height - 510); p.fillStyle = '#1a1c20';
+  const put = (s, size, w, yy) => { do p.font = `${w} ${size--}px ${FONT}`; while (p.measureText(s).width > 960); p.fillText(s, 60, yy); };
+  put(snow ? '눈길 몇 미터' : `빗길 몇 미터, 시속 ${kmh}km`, 36, 700, 92); $('#line').innerText.split('\n').forEach((s, i) => put(s, 92, 800, 218 + i * 112)); put($('#what').textContent, 38, 600, 394); put('www.jblee.app/bitgil  출처: GenRank.com', 28, 600, 464);
+  const b = await new Promise((r) => { c.toBlob(r, 'image/png'); }); return b && new File([b], 'bitgil.png', { type: 'image/png' });
 }
 async function share() {
   const url = new URL(shareUrl(), location.href).href, text = $('#line').innerText.replace(/\n/g, ' '), plain = () => copy(`${text} ${url}`, '결과 주소를 복사했어요.');
   if (!navigator.share) return plain();
-  try { await navigator.share({ title: document.title, text, url }); } catch (e) { if (e.name !== 'AbortError') plain(); } // 직접 닫았을 때만 조용히 넘어간다
+  try { const file = await picture(), data = { title: document.title, text, url }; if (file && navigator.canShare?.({ files: [file] })) data.files = [file]; await navigator.share(data); } catch (e) { if (e.name !== 'AbortError') plain(); } // 직접 닫았을 때만 조용히 넘어간다
 }
 async function copy(text, ok) { try { await navigator.clipboard.writeText(text); $('#told').textContent = ok; } catch { $('#told').textContent = text; } }
 
@@ -108,7 +129,7 @@ function mine() {
   const t = list.find((x) => x.name === m.tire), gr = t ? gradeOf(t, m.size) : null, up = t ? list.filter((x) => gradeOf(x, m.size) < gr) : [];
   const fresh = m.week !== D.week ? list.filter((x) => !m.seen.includes(x.name)) : [];
   box.replaceChildren(el('b', { textContent: t ? `내 타이어 ${t.name}, ${m.size} ${gr}등급. ` : `내 타이어 크기 ${m.size}. ` }),
-    t ? (up.length ? `더 잘 서는 추천이 ${up.length}개 있어요. ` : '추천 중 가장 높은 등급이에요. ') : `추천 타이어 ${list.length}개가 맞아요. `,
+    t ? `${trend(t)}이에요. ` : '', t ? (up.length ? `더 잘 서는 추천이 ${up.length}개 있어요. ` : '추천 중 가장 높은 등급이에요. ') : `추천 타이어 ${list.length}개가 맞아요. `,
     fresh.length ? `새로 나온 추천: ${fresh.map((x) => x.name).join(', ')}.` : '');
   if (fresh.length || m.week !== D.week) store.set({ ...m, week: D.week, seen: list.map((x) => x.name) });
 }
@@ -255,7 +276,7 @@ function bind() {
   $('#kmh').addEventListener('change', (e) => { touched = true; kmh = +e.target.value; fill(); });
   ['#a', '#b'].forEach((id, i) => $(id).addEventListener('change', (e) => { touched = true; if (e.target.value === pair[1 - i]) pair[1 - i] = pair[i]; pair[i] = e.target.value; fill(); }));
   $('#pedal').addEventListener('click', brake);
-  $('#swap').addEventListener('click', () => { touched = true; pair[grade(0) <= grade(1) ? 1 : 0] = better.name; fill(); toTop(); });
+  $('#swap').addEventListener('click', () => { if (!better) { $('#top').scrollIntoView({ behavior: calm ? 'auto' : 'smooth' }); return; } touched = true; pair[grade(0) <= grade(1) ? 1 : 0] = better.name; fill(); toTop(); });
   $('#ask').addEventListener('click', () => { const n = Math.min(grade(0), grade(1), better ? gradeOf(better, size) : 9); copy(`${size} 크기로 젖은 노면 ${n}등급인 타이어 있나요? 등록된 등급은 ${pair[0]} ${grade(0)}등급, ${pair[1]} ${grade(1)}등급이더라고요. 사계절용인지도 알려 주세요.`, '복사했어요.'); });
   $('#link').addEventListener('click', share);
   $('#mine-save').addEventListener('click', () => { const ok = store.set({ size, tire: $('#mine-t').value, week: D.week, seen: D.tires.filter((t) => t.sizes[size]).map((t) => t.name) }); mine(); $('#mine-told').textContent = ok ? '저장했어요.' : '이 브라우저에서는 저장할 수 없어요.'; });
