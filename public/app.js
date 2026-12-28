@@ -112,11 +112,8 @@ function mine() {
     fresh.length ? `새로 나온 추천: ${fresh.map((x) => x.name).join(', ')}.` : '');
   if (fresh.length || m.week !== D.week) store.set({ ...m, week: D.week, seen: list.map((x) => x.name) });
 }
-function calendar() {
-  const y = new Date().getFullYear() + (new Date() > new Date(new Date().getFullYear(), 5, 10) ? 1 : 0), url = new URL(shareUrl(), location.href).href;
-  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//bitgil//KO', 'BEGIN:VEVENT', `UID:bitgil-${y}@bitgil`, `DTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d+/g, '')}`, `DTSTART;VALUE=DATE:${y}0610`, 'RRULE:FREQ=YEARLY', 'SUMMARY:장마 전 타이어 확인', `DESCRIPTION:홈 깊이를 보고\\, 바꿀 때가 됐으면 ${size} 빗길 등급을 견줘 보세요.`, `URL:${url}`, 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:장마 전 타이어 확인', 'TRIGGER:PT9H', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
-  const a = el('a', { href: URL.createObjectURL(new Blob([ics], { type: 'text/calendar' })), download: 'tire-check.ics' }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-}
+// 아이폰 사파리는 브라우저에서 만든 달력 파일을 열지 못해, build.py가 만든 파일을 연다.
+const calendar = () => { location.href = new URL('tire-check.ics', import.meta.url).href; };
 
 // 위에서 본 차. x는 폭, y는 길이를 1로 본 좌표다.
 const PART = Object.fromEntries(Object.entries({
@@ -280,4 +277,6 @@ async function start() {
   fill(); mine();
   go();
 }
+// 도로가 화면에서 벗어나면 사파리 막대 뒤의 색도 밝게 바꾼다.
+new IntersectionObserver(([e]) => document.body.classList.toggle('below', !e.isIntersecting)).observe($('.road'));
 if (snow) { kmh = SNOW.kmh; pair = SNOW.names; bindSnow(); reset(); go(); } else { bind(); start(); }

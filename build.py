@@ -2,6 +2,7 @@
 import html, json, os, re, shutil, sys
 from urllib.parse import quote
 from collections import defaultdict
+from datetime import datetime, timezone
 SITE = os.environ.get('SITE_URL', 'https://www.jblee.app/bitgil').rstrip('/')
 E = html.escape
 D = json.load(open('public/tires.json')); T = D['tires']
@@ -118,6 +119,10 @@ def main():
         ex = f'<section><h2>{s}에 맞는 AI 추천 타이어</h2><p>{len(ts)}개가 있어요. 여름용은 겨울에 맞지 않아요.</p>' + size_list(s, '../../') + '</section>'
         urls.append(page(f's/{sslug(s)}/', f'{s} 빗길에 잘 서는 AI 추천 타이어 {len(ts)}개 | 빗길 몇 미터', f'{s} 크기로 등록된 AI 추천 타이어 {len(ts)}개를 공식 젖은 노면 등급으로 나눴어요. 가장 높은 {best}등급은 {n}개예요. 두 개를 골라 브레이크를 밟아 보세요.', f'<a href="../../">몇 미터</a><span> / {s}</span>', s, a, b, ex))
     open('dist/sitemap.xml', 'w').write('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + ''.join(f'<url><loc>{E(u)}</loc><lastmod>{D["week"]}</lastmod></url>' for u in urls) + '</urlset>')
+    now = datetime.now(timezone.utc); y = now.year + ((now.month, now.day) > (6, 10)) # 장마 전인 6월 10일, 해마다
+    ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//bitgil//KO', 'BEGIN:VEVENT', 'UID:tire-check@bitgil', f'DTSTAMP:{now:%Y%m%dT%H%M%SZ}', f'DTSTART;VALUE=DATE:{y}0610', 'RRULE:FREQ=YEARLY', 'SUMMARY:장마 전 타이어 확인',
+           f'URL:{SITE}/', 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:장마 전 타이어 확인', 'TRIGGER:PT9H', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR', '']
+    open('dist/tire-check.ics', 'w', newline='').write('\r\n'.join(ics))
     open('dist/robots.txt', 'w').write(f'User-agent: *\nAllow: /\nSitemap: {SITE}/sitemap.xml\n'); open('dist/.nojekyll', 'w').close()
     print(len(urls), '페이지')
 if __name__ == '__main__': main()
