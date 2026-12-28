@@ -1,0 +1,36 @@
+:root { --road: #22282a; --paint: #f3efe2; --dim: #a9b0ad; --yellow: #f2b522; --red: #ff4a36; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--road); color: var(--paint); font: 17px/1.55 "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif; word-break: keep-all; overflow-wrap: anywhere; }
+.say { padding: 14px 18px 0; }
+.name { margin: 0; font-weight: 800; color: var(--yellow); font-size: 15px; }
+h1 { font-size: clamp(25px, 7vw, 46px); line-height: 1.25; letter-spacing: -.03em; font-weight: 800; margin: 4px 0 10px; min-height: 2.5em; }
+.size { margin: 0 0 10px; }
+select { font: inherit; font-weight: 700; color: var(--paint); background: #2f3739; border: 1px solid #56605f; border-radius: 4px; min-height: 44px; padding: 6px 8px; max-width: 100%; }
+.road { position: relative; }
+.pick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 0 18px; }
+.pick select { width: 100%; font-size: 16px; }
+canvas { display: block; width: 100%; height: calc(100svh - 350px); min-height: 320px; touch-action: manipulation; }
+#pedal { position: sticky; bottom: 12px; display: block; width: calc(100% - 36px); margin: 0 18px; min-height: 68px; border: 0; border-radius: 6px; background: var(--yellow); color: #1b1f20; font: inherit; font-size: 22px; font-weight: 800; cursor: pointer; box-shadow: 0 6px 0 #a97a0c; }
+#pedal:active, #pedal.down { transform: translateY(5px); box-shadow: 0 1px 0 #a97a0c; }
+.why { padding: 40px 18px 48px; max-width: 640px; }
+h2 { font-size: 22px; margin: 0 0 12px; }
+#said article { border-top: 1px solid #485152; padding: 14px 0; }
+#said h3 { margin: 0; font-size: 18px; } #said h3 b { color: var(--yellow); margin-left: 6px; }
+#said p { margin: 4px 0; } #said .by, .note { font-size: 15px; color: var(--dim); }
+a { color: inherit; text-underline-offset: 3px; }
+:focus-visible { outline: 3px solid var(--paint); outline-offset: 2px; }
+@media (min-width: 900px) {
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 460px; grid-template-rows: auto 1fr; column-gap: 56px; max-width: 1120px; margin: auto; }
+  .say { padding-top: 48px; } .road { grid-column: 2; grid-row: 1 / span 2; padding: 20px 0; position: sticky; top: 0; align-self: start; }
+  canvas { height: calc(100vh - 190px); } .why { padding-top: 20px; }
+}
+[hidden] { display: none !important; }
+.name a { color: inherit; }
+#next { border: 2px solid var(--yellow); border-radius: 6px; padding: 18px; margin: 0 0 36px; }
+#next p { margin: 0 0 14px; } #next #told { margin: 0; min-height: 1.5em; color: var(--yellow); font-size: 15px; }
+.acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.acts button { font: inherit; font-weight: 700; min-height: 46px; padding: 8px 14px; border-radius: 4px; border: 1px solid #6c7776; background: none; color: var(--paint); cursor: pointer; }
+.acts #swap { background: var(--yellow); border-color: var(--yellow); color: #1b1f20; }
+.why > h2:not(:first-of-type) { margin-top: 36px; }
+.links { display: flex; flex-wrap: wrap; gap: 4px 16px; } .links a { padding: 6px 0; }
+.grades { margin: 0 0 28px; } .grades dt { font-weight: 800; color: var(--yellow); margin-top: 14px; } .grades dt span { color: var(--dim); font-weight: 400; font-size: 15px; margin-left: 6px; } .grades dd { margin: 2px 0 0; line-height: 1.9; }

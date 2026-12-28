@@ -1,0 +1,1 @@
+{ "name": "bitgil", "private": true, "type": "module", "scripts": { "fetch": "python3 fetch.py", "build": "python3 prepare.py && python3 build.py", "start": "python3 -m http.server 4176 --directory dist", "test": "node --test" } }

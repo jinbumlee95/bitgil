@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{{TITLE}}</title>
+<meta name="description" content="{{DESC}}">
+<link rel="canonical" href="{{URL}}">
+<meta property="og:type" content="website">
+<meta property="og:title" content="{{TITLE}}">
+<meta property="og:description" content="{{DESC}}">
+<meta property="og:url" content="{{URL}}">
+<meta property="og:image" content="{{SITE}}/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#22282a">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2322282a'/%3E%3Crect x='11' y='5' width='10' height='22' rx='3' fill='%23f2b522'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="{{UP}}style.css">
+<script type="module" src="{{UP}}app.js"></script>
+</head>
+<body data-size="{{SIZE}}" data-a="{{A}}" data-b="{{B}}">
+<main>
+<div class="say">
+<p class="name">{{NAME}}</p>
+<h1 id="line" aria-live="polite">비 오는 길, 시속 80km.<br>브레이크를 밟아 보세요.</h1>
+<p class="size"><label for="size">내 타이어 크기</label> <select id="size">{{SIZEOPT}}</select></p>
+</div>
+<div class="road">
+<div class="pick"><select id="a" aria-label="왼쪽 차 타이어">{{AOPT}}</select><select id="b" aria-label="오른쪽 차 타이어">{{BOPT}}</select></div>
+<canvas id="c" role="img" aria-label="빗길을 나란히 달리는 차 두 대"></canvas>
+<button id="pedal" type="button">브레이크</button>
+</div>
+<div class="why">
+<section id="next" hidden>
+<h2 id="next-h"></h2>
+<p id="next-p"></p>
+<p class="acts"><button id="swap" type="button"></button><button id="ask" type="button">가게에 물어볼 말 복사</button><button id="link" type="button">이 결과 보내기</button></p>
+<p id="told" role="status"></p>
+</section>
+<h2>AI는 이렇게 말했어요</h2>
+<div id="said">{{SAID}}</div>
+<p id="mixed"></p>
+{{EXTRA}}
+<p class="note">거리는 등급마다 정해진 최소 제동력으로 어림한 값이에요. 실제 거리는 차, 노면, 닳은 정도에 따라 달라요. 제조사가 등급을 낮춰 신고했을 수도 있어요.</p>
+<p class="note">출처: GenRank.com (<span id="week">{{WEEK}}</span> 주 측정), <a href="https://www.data.go.kr/data/15045272/fileData.do">한국에너지공단 타이어 등급 인증 현황</a> (2026-04-20). 등급별 거리 차이는 <a href="https://www.hankooktire.com/kr/ko/help-support/warranty/labeling.html">한국타이어 등급 안내</a>에 맞췄어요. 겨울용 타이어는 공식 자료에 거의 없어 뺐어요.</p>
+</div>
+</main>
+</body>
+</html>

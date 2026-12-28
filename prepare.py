@@ -1,0 +1,63 @@
+"""AI가 말한 타이어와 한국에너지공단 등급을 이어 public/tires.json을 만든다.
+짝은 사람이 확인한 표(T)로만 잇는다. 겨울용은 공식 자료에 거의 없어 뺐다."""
+import csv, io, json, re
+from collections import defaultdict
+H, K, N, M, C, P, G, B = '한국타이어', '금호', '넥센', '미쉐린', '콘티넨탈', '피렐리', '굿이어', '브리지스톤'
+# 화면 이름, 회사, AI가 부른 이름, 공식 모델명(대문자·숫자만)
+T = [
+ ('로디안 GTX', N, r'로디안 GTX$', r'ROADIANGTX$'), ('로디안 GTX EV', N, r'로디안 GTX EV', r'ROADIANGTXEV$'),
+ ('엔프리즈 S', N, r"N'Priz S", r'NPRIZS$'), ('엔프리즈 AH8', N, r'AH8', r'NPRIZAH8$'), ('엔페라 슈프림', N, r'엔페라 슈프림$', r'NFERASUPREME$'),
+ ('엔페라 슈프림 S', N, r'슈프림 S$', r'NFERASUPREMES$'), ('엔페라 AU7', N, r'AU7$', r'NFERAAU7$'), ('엔페라 AU5', N, r'AU5', r'NFERAAU5$'), ('엔페라 RU5', N, r'RU5', r'NFERARU5$'),
+ ('마제스티 X', K, r'TA92|마제스티 ?X', r'TA92'), ('마제스티 9', K, r'마제스티9', r'MAJESTY9(SOLUS)?TA91$'), ('솔루스 TA21', K, r'TA21', r'TA21$'), ('솔루스 TA31', K, r'TA31$', r'TA31$'),
+ ('솔루스 TA51+', K, r'TA51\+', r'TA51\+$'), ('솔루스 TA51', K, r'TA51$', r'TA51$'), ('크루젠 HP51', K, r'HP51', r'HP51$'), ('크루젠 HP71', K, r'HP71', r'^(CRUGEN)?HP71$'),
+ ('크루젠 GT 프로', K, r'GT Pro', r'HP72$'), ('크루젠 KL33', K, r'KL33', r'KL33$'), ('엑스타 스포츠', K, r'PS72', r'PS72$'), ('이노뷔 프리미엄', K, r'이노뷔 프리미엄', r'VA91'), ('이노뷔 슈퍼마일', K, r'VX51', r'VX51'),
+ ('아이온 에보 AS', H, r'iON evo AS$', r'IONEVOASIH01A?$'), ('아이온 에보 AS SUV', H, r'iON evo AS SUV', r'IONEVOASSUV'), ('벤투스 S2 AS', H, r'벤투스 S2 AS', r'VENTUSS2ASH462'), ('벤투스 에어 S', H, r'AIR S', r'AIRSH472'),
+ ('다이나프로 HPX', H, r'다이나프로 HPX$', r'HPXRA43'), ('다이나프로 HP3', H, r'HP3$', r'HP3RA55'), ('키너지 ST AS', H, r'키너지 ST AS', r'KINERGYSTASH318'), ('키너지 EX', H, r'키너지 EX', r'KINERGYEXH308'),
+ ('프라이머시 투어 A/S', M, r'프라이머시 투어', r'PRIMACYTOURAS$'), ('크로스클라이밋 2', M, r'CrossClimate2', r'CROSSCLIMATE2$'), ('파일럿 스포츠 EV', M, r'파일럿 스포츠 EV', r'PILOTSPORTEV$'), ('파일럿 스포츠 5', M, r'파일럿 스포츠 5', r'PILOTSPORT5$'),
+ ('e.프라이머시', M, r'e-프라이머시', r'^EPRIMACY$'), ('프라이머시 5', M, r'프라이머시 5', r'^PRIMACY5$'), ('프라이머시 SUV+', M, r'SUV\+$', r'PRIMACYSUV\+$'), ('파일럿 스포츠 4S', M, r'4 S \(Pilot', r'PILOTSPORT4S$'),
+ ('익스트림콘택트 DWS06+', C, r'DWS06', r'DWS06PLUS'), ('맥스콘택트 MC7', C, r'MC7', r'MAXCONTACTMC7'), ('에코콘택트 6', C, r'EcoContact 6', r'^ECOCONTACT6$'), ('프로콘택트 TX', C, r'콘택트 TX$', r'^PROCONTACTTX'),
+ ('투란자 콰이어트트랙', B, r'QuietTrack', r'QUIETTRACK'), ('데스티네이션 LE3', B, r'LE3', r'DESTINATIONLE3'), ('신투라토 올시즌 SF2', P, r'SF2', r'SF2$'), ('어슈어런스 맥스가드 SUV', G, r'맥스가드 SUV', r'MAXGUARDSUV'),
+]
+# 여름용. 눈길과 영하에 맞지 않아 화면에서 경고하고, 추천 순서도 뒤로 미룬다.
+SUMMER = {'엑스타 스포츠', '파일럿 스포츠 EV', '파일럿 스포츠 5', '파일럿 스포츠 4S', '맥스콘택트 MC7', '에코콘택트 6', '프라이머시 5'}
+KW = {'마제스티 X': r'마제스티 ?X|TA92', '엔프리즈 S': r"엔프리즈 S|N'Priz S", '크루젠 GT 프로': r'GT ?(Pro|PRO|프로)', '크로스클라이밋 2': r'크로스 ?클라이밋 ?2|CrossClimate ?2', '프라이머시 투어 A/S': r'프라이머시 투어', '익스트림콘택트 DWS06+': r'DWS06', '솔루스 TA51+': r'TA51\+', '아이온 에보 AS': r'아이온 에보 AS(?! SUV)|iON evo AS(?! SUV)', '로디안 GTX': r'로디안 GTX(?! EV)'}
+MODEL = {'claude-haiku-5.5': 'Claude', 'gemini-3.5-flash-lite': 'Gemini', 'gpt-6-luna': 'ChatGPT', 'google-ai-overview': '구글 AI 개요', 'naver-ai-mode': '네이버 AI탭', 'naver-ai-overview': '네이버 AI 브리핑'}
+norm = lambda s: re.sub(r'[^A-Z0-9+]', '', s.upper())
+
+def clean(s):
+    s = re.sub(r'!?\[([^\]]*)\]\([^)]*\)', r'\1', s)
+    s = re.sub(r'\(\s*\[?[\w.-]+\.(com|kr|net)[^)]*\)|https?://\S+|\[\d+(, ?\d+)*\]|[*#`]|\(\s*\)', '', s)
+    return re.sub(r'^\d+\. ', '', re.sub(r'\s+', ' ', s).strip(' -|').strip())
+
+def main():
+    rows = [r for r in csv.DictReader(io.StringIO(open('data/kea-tire-20260420.csv', 'rb').read().decode('cp949'))) if r['타이어종류'] != '중대형트럭버스용']
+    d = json.load(open('data/genrank.json'))
+    ans = [(q['question'], r) for q in d['results'] if q['question']['slug'] != 'car-wheel-brands' for r in q['responses'] if r['response_text']]
+    out = []
+    for name, co, ai, off in T:
+        sizes = defaultdict(set)
+        for r in rows:
+            if co not in r['회사명'] or not re.search(off, norm(r['모델명'])): continue
+            m = re.match(r'\s*(\d{3})/(\d{2})\s*/?\s*Z?RF?\s*(\d{2})', r['타이어제원'].upper())
+            if m: sizes[f'{m[1]}/{m[2]}R{m[3]}'].add(int(r['젖은노면등급']))
+        hit = [(q, r) for q, r in ans if any(re.search(ai, e['name']) for e in r.get('entities') or [])]
+        if not sizes or not hit: print('빠짐', name, len(sizes), len(hit)); continue
+        kw = KW.get(name, re.escape(name)); quotes = []
+        for q, r in hit:
+            for l in r['response_text'].split('\n'):
+                for s in re.split(r'(?<=[다요]\.)\s', clean(l)):
+                    if re.search(kw, s) and 20 <= len(s) <= 120 and re.search(r'[다요]\.$', s) and '|' not in s and not re.search('상세 페이지|이동합니다|유튜브', s):
+                        quotes.append({'text': s, 'ai': MODEL[r['model_id'].split('/')[-1]], 'q': q['text'], 'slug': q['slug'], 'wet': bool(re.search('빗길|젖은', s))})
+        quotes.sort(key=lambda x: (not x['wet'], not re.search('하나만|추천', x['text']), len(x['text'])))
+        q0 = hit[0]
+        out.append({'name': name, 'maker': {C: '콘티넨탈'}.get(co, co), 'said': len(hit), 'summer': name in SUMMER, 'quote': quotes[0] if quotes else {'text': None, 'ai': MODEL[q0[1]['model_id'].split('/')[-1]], 'q': q0[0]['text'], 'slug': q0[0]['slug']}, 'sizes': {k: sorted(v) for k, v in sorted(sizes.items())}})
+    out.sort(key=lambda x: -x['said'])
+    json.dump({'week': d['meta']['week_start'], 'answers': len(ans), 'tires': out}, open('public/tires.json', 'w'), ensure_ascii=False, separators=(',', ':'))
+    by = defaultdict(list)
+    for t in out:
+        for s, g in t['sizes'].items(): by[s].append((t['name'], max(g)))
+    print(len(out), '제품', len(by), '크기')
+    for s, v in sorted(by.items(), key=lambda x: -len(x[1]))[:8]: print(s, len(v), v)
+    print('한 크기에 등급이 둘 이상', sum(len(g) > 1 for t in out for g in t['sizes'].values()), '/', sum(len(t['sizes']) for t in out))
+    for t in out[:14]: print(t['said'], t['name'], '|', t['quote']['ai'], t['quote']['text'])
+if __name__ == '__main__': main()

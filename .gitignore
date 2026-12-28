@@ -1,0 +1,5 @@
+.env
+dist/
+data/genrank.json
+__pycache__/
+.DS_Store
