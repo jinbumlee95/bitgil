@@ -2,7 +2,7 @@
 import html, json, os, re, shutil, sys
 from urllib.parse import quote
 from collections import defaultdict
-SITE = os.environ.get('SITE_URL', 'https://teamlch.github.io/bitgil').rstrip('/')
+SITE = os.environ.get('SITE_URL', 'https://jinbumlee95.github.io/bitgil').rstrip('/')
 E = html.escape
 D = json.load(open('public/tires.json')); T = D['tires']
 slug = lambda s: re.sub(r'[^0-9a-z가-힣]+', '-', s.lower().replace('+', ' 플러스')).strip('-')
