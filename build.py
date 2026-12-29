@@ -50,9 +50,9 @@ def size_list(s, up):
     return f'<dl class="grades">{out}</dl>'
 
 # 브라우저가 파일을 10분씩 들고 있어서, 내용이 바뀌면 주소도 바뀌게 버전을 붙인다. 새 배포와 예전 파일이 섞이지 않는다.
-CODE = ('style.css', 'app.js', 'brake.js', 'load.js', 'tires.json')
+CODE = ('style.css', 'app.js', 'brake.js', 'load.js', 'tilt.js', 'tires.json')
 VER = hashlib.sha256(b''.join(open('public/' + f, 'rb').read() for f in CODE)).hexdigest()[:8]
-stamp = lambda x: re.sub(r'''((?:style\.css|(?:app|brake|load)\.js|tires\.json))(?=["'])''', rf'\1?v={VER}', x)
+stamp = lambda x: re.sub(r'''((?:style\.css|(?:app|brake|load|tilt)\.js|tires\.json))(?=["'])''', rf'\1?v={VER}', x)
 # 첫 화면에 필요한 스타일은 첫 HTML에 넣어 바로 그리고, 나머지는 style.css로 받는다.
 FIRST_CSS, REST_CSS = open('public/style.css').read().split('/* 여기까지 첫 HTML에 들어간다 */\n')
 TPL = stamp(open('public/index.html').read().replace('{{CSS}}', FIRST_CSS.strip()))
@@ -135,7 +135,7 @@ def rival(t, s):
 
 def main():
     shutil.rmtree('dist', ignore_errors=True); os.makedirs('dist')
-    for f in ('style.css', 'app.js', 'brake.js', 'load.js', 'tires.json', 'og.png', 'og-snow.png'):
+    for f in ('style.css', 'app.js', 'brake.js', 'load.js', 'tilt.js', 'tires.json', 'og.png', 'og-snow.png'):
         if os.path.exists('public/' + f): shutil.copy('public/' + f, 'dist/' + f)
     if os.path.isdir('public/og'): shutil.copytree('public/og', 'dist/og')
     open('dist/style.css', 'w').write(REST_CSS)

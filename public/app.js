@@ -1,5 +1,6 @@
 import { stopDistance, gradeOf, verdict, along, timeFor, SNOW } from './brake.js';
 import { loadOnScreen, isStale } from './load.js'; // 느림·실패·빈 자료 안내
+import { canTilt, listen } from './tilt.js'; // 폰을 앞으로 기울여 밟기
 const $ = (s) => document.querySelector(s);
 const el = (t, p = {}, ...k) => { const n = Object.assign(document.createElement(t), p); n.append(...k); return n; };
 const cv = $('#c'), g = cv.getContext('2d');
@@ -34,9 +35,15 @@ function arm() { signalAt = calm ? Infinity : now + 2.5 + Math.random() * 2.5; }
 function result(open) {
   if (snow) { ['#ra', '#rb'].forEach((q, i) => $(q).replaceChildren(el('b', { className: open ? `g g${i ? 1 : 3}` : 'g', textContent: open ? ['조심', '알맞아요'][i] : '눈길 ?' }), el('em', { textContent: open ? `${stopAt(i).toFixed(1)}m` : '' }))); return; }
   ['#ra', '#rb'].forEach((q, i) => $(q).replaceChildren(open ? badge(grade(i)) : el('b', { className: 'g', textContent: '?등급' }), open ? el('em', { textContent: `${Math.round(stopDistance(grade(i), kmh))}m` }) : el('small', { textContent: `AI 추천 ${tire(i).said}번` }))); }
+let tilting = false, offer = !calm && canTilt(); // 기울여 밟는 중인지, 권할 수 있는지
+async function tilt() {
+  tilting = await listen(() => { if (state === 'run' && now >= signalAt) brake(); }); // 빨간불이 켜진 뒤에만 밟힌다
+  offer = tilting; reset();
+  $('#what').textContent = tilting ? '빨간불이 켜지면 폰 위쪽을 앞으로 확 기울이세요' : '기울기를 못 읽었어요. 버튼으로 밟아요';
+}
 function reset() {
   state = 'run'; from = now; startX = 0; reaction = null; arm(); opening();
-  $('#pedal').textContent = '브레이크 밟기'; $('#pedal').disabled = false; $('.cta').className = 'cta';
+  $('#pedal').textContent = tilting ? '기울이거나 눌러서 밟기' : '브레이크 밟기'; $('#pedal').disabled = false; $('#tilt').hidden = tilting || !offer; $('.cta').className = $('#tilt').hidden ? 'cta' : 'cta half';
   if (!snow) $('#next').hidden = true; $('#swap').hidden = true; result(false); $('#told').textContent = '';
 }
 const shareUrl = () => (snow ? location.pathname : `${location.pathname}?${new URLSearchParams({ s: size, a: pair[0], b: pair[1], v: kmh })}`);
@@ -75,7 +82,7 @@ function brake() {
   if (state === 'load') return;
   if (state !== 'run') return reset();
   if (now >= signalAt) reaction = now - signalAt;
-  startX = calm ? 0 : v() * (now - from); state = 'brake'; from = now;
+  startX = calm ? 0 : v() * (now - from); state = 'brake'; from = now; $('#tilt').hidden = true; $('.cta').className = 'cta';
   $('.cta').classList.add('on'); navigator.vibrate?.([40, 30, 40, 30, 40, 30, 200]);
   line('밟았어요\n아직 미끄러지는 중이에요'); $('#pedal').textContent = '멈추는 중';
 }
@@ -190,7 +197,7 @@ function draw(tm) {
   const x = [0, 1].map((i) => (state === 'run' ? (calm ? 0 : v() * t) : startX + (state === 'stop' ? D2[i] : along(D2[i], t, kmh))));
   if (state === 'brake' && t >= Math.max(...T)) done();
   const lit = state === 'run' && now >= signalAt;
-  if (lit && !cv.dataset.lit) { cv.dataset.lit = 1; line('빨간불!\n지금 밟으세요'); }
+  if (lit && !cv.dataset.lit) { cv.dataset.lit = 1; line(tilting ? '빨간불!\n폰을 앞으로 확!' : '빨간불!\n지금 밟으세요'); }
   if (!lit && cv.dataset.lit) delete cv.dataset.lit;
   if (lit && now > signalAt + 3) { arm(); opening(); }
   const gap = Math.abs(D2[0] - D2[1]), cam = Math.min(...x), end = HH - LAP - 18, m = Math.min((end - TOP - 14) / (Math.max(9, gap) + 4.6), 30), foot = end - 4.6 * m;
@@ -268,6 +275,7 @@ function draw(tm) {
   requestAnimationFrame(draw);
 }
 
+$('#tilt').addEventListener('click', tilt);
 function bindSnow() {
   $('#pedal').addEventListener('click', brake); $('#link').addEventListener('click', share);
   $('#swap').addEventListener('click', () => $('#check').scrollIntoView({ behavior: calm ? 'auto' : 'smooth' }));
