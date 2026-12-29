@@ -1,5 +1,5 @@
 import { stopDistance, gradeOf, verdict, along, timeFor, SNOW } from './brake.js';
-import { load, isStale } from './load.js';
+import { loadOnScreen, isStale } from './load.js'; // 느림·실패·빈 자료 안내
 const $ = (s) => document.querySelector(s);
 const el = (t, p = {}, ...k) => { const n = Object.assign(document.createElement(t), p); n.append(...k); return n; };
 const cv = $('#c'), g = cv.getContext('2d');
@@ -17,7 +17,8 @@ const stopAt = (i) => (snow ? SNOW.dist[i] : stopDistance(grade(i), kmh));
 
 const badge = (n) => el('b', { className: `g g${n}`, textContent: `${n}등급` });
 function line(s) { $('#line').replaceChildren(...s.split('\n').flatMap((x, i) => (i ? [el('br'), x] : [x]))); }
-const opening = () => { if (snow) { line('눈길에서\n어느 쪽이 먼저 설까요?'); $('#what').textContent = '시속 40km, 한국타이어 시험 기준'; return; } line('빗길에서\n어느 쪽이 먼저 설까요?'); $('#what').textContent = hint(); };
+const TITLE = $('#line').innerHTML.replace('<br>', '\n'); // 첫 HTML의 제목으로 되돌아간다
+const opening = () => { line(TITLE); $('#what').textContent = snow ? '시속 40km, 한국타이어 시험 기준' : hint(); };
 // 그 크기에서 이번 주 가장 많이 추천된 제품의 자리. 공동 1위거나 고른 두 개에 없으면 -1
 function lead() { const have = D.tires.filter((t) => t.sizes[size]), m = Math.max(...have.map((t) => t.said)), l = have.filter((t) => t.said === m); return l.length > 1 ? -1 : pair.indexOf(l[0].name); }
 // 새로 생긴 질문에도 나온 제품은 지난주와 바로 견줄 수 없어 이번 주 횟수만 알린다.
@@ -286,9 +287,8 @@ function bind() {
 
 const go = () => requestAnimationFrame((t) => { now = t / 1000; from = now; arm(); draw(t); });
 async function start() {
-  $('#fail').hidden = true; $('#fail').replaceChildren(); $('#pedal').disabled = true; $('#pedal').textContent = '타이어 끼우는 중';
-  try { D = await load(new URL('tires.json', import.meta.url), { onSlow: () => { $('#pedal').textContent = '조금 느려요. 기다려 주세요'; } }); }
-  catch (e) { $('#fail').replaceChildren(el('b', { textContent: '타이어 자료를 불러오지 못했어요' }), el('span', { textContent: e.message }), el('button', { type: 'button', textContent: '다시 불러오기', onclick: start })); $('#fail').hidden = false; $('#pedal').textContent = '아직 달릴 수 없어요'; return; }
+  D = await loadOnScreen(new URL('tires.json', import.meta.url), { box: $('#fail'), button: $('#pedal'), retry: start });
+  if (!D) return;
   const n = {}, m = store.get(); for (const t of D.tires) for (const s of Object.keys(t.sizes)) n[s] = (n[s] ?? 0) + 1;
   if (m && n[m.size] > 1 && !here.has('s') && base.home) { size = m.size; if (m.tire) { pair[0] = m.tire; if (pair[1] === m.tire) pair[1] = base.a; } }
   if (!(n[size] > 1)) { size = base.size; pair = [base.a, base.b]; }

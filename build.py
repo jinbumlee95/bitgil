@@ -53,7 +53,9 @@ def size_list(s, up):
 CODE = ('style.css', 'app.js', 'brake.js', 'load.js', 'tires.json')
 VER = hashlib.sha256(b''.join(open('public/' + f, 'rb').read() for f in CODE)).hexdigest()[:8]
 stamp = lambda x: re.sub(r'''((?:style\.css|(?:app|brake|load)\.js|tires\.json))(?=["'])''', rf'\1?v={VER}', x)
-TPL = stamp(open('public/index.html').read())
+# 첫 화면에 필요한 스타일은 첫 HTML에 넣어 바로 그리고, 나머지는 style.css로 받는다.
+FIRST_CSS, REST_CSS = open('public/style.css').read().split('/* 여기까지 첫 HTML에 들어간다 */\n')
+TPL = stamp(open('public/index.html').read().replace('{{CSS}}', FIRST_CSS.strip()))
 def top_section():
     """가장 많이 추천된 제품이 크기마다 몇 등급인지: 타이어 그림 하나가 크기 하나"""
     k = D['top']; mid = k['n'] - k['low'] - k['high']; r = k['rest']
@@ -89,7 +91,7 @@ def page(path, title, desc, name, s, a, b, extra):
     for k, v in {'FOUND': '' if path.startswith('t/') else (top_section() + praise(s) + risers() if not path else praise(s)), 'OG': og(path), 'MODE': 'rain', 'NAV': nav(up, False), 'TITLE': E(title), 'DESC': E(desc), 'URL': f'{SITE}/{quote(path)}', 'SITE': SITE, 'UP': up, 'NAME': name, 'SIZE': s, 'A': E(a['name']), 'B': E(b['name']),
                  'SIZEOPT': f'<option>{s}</option>', 'AOPT': f'<option>{E(a["name"])}</option>', 'BOPT': f'<option>{E(b["name"])}</option>',
                  'HOME': '' if path else ' data-home="1"',
-                 'LINE': '빗길에서<br>어느 쪽이 먼저 설까요?', 'WHAT': E(what(a, b, s)), 'SAID': said(a, s) + said(b, s), 'EXTRA': extra, 'WEEK': D['week']}.items(): x = x.replace('{{' + k + '}}', v)
+                 'LINE': 'AI 추천 타이어 둘,<br>빗길에서 누가 먼저 설까요?', 'WHAT': E(what(a, b, s)), 'SAID': said(a, s) + said(b, s), 'EXTRA': extra, 'WEEK': D['week']}.items(): x = x.replace('{{' + k + '}}', v)
     if '{{' in x: sys.exit('채우지 않은 자리: ' + path)
     os.makedirs('dist/' + path, exist_ok=True); open(f'dist/{path}index.html', 'w').write(re.sub(r'<!--/?\w+-->', '', x))
     return f'{SITE}/{quote(path)}'
@@ -121,7 +123,7 @@ def snow_page():
         x, c = re.subn(f'<!--{k}-->.*?<!--/{k}-->', lambda m: v, x, flags=re.S)
         if c != 1: sys.exit('눈길 화면 자리 없음: ' + k)
     for k, v in {'OG': 'og-snow.png', 'MODE': 'snow', 'NAV': nav('../', True), 'TITLE': '눈길 몇 미터 | 스노우 타이어와 사계절 타이어, 어느 쪽이 먼저 설까', 'DESC': '시속 40km 눈길에서 브레이크를 밟아 보세요. 스노우 타이어와 사계절용의 차이, 올웨더와 스노체인을 눈길에서 써도 되는지 알려 줘요.',
-                 'URL': f'{SITE}/snow/', 'SITE': SITE, 'UP': '../', 'NAME': '<a href="./">몇 미터</a>', 'SIZE': '', 'A': '사계절용', 'B': '스노우 타이어', 'HOME': '', 'LINE': '눈길에서<br>어느 쪽이 먼저 설까요?', 'WHAT': '시속 40km, 한국타이어 시험 기준'}.items(): x = x.replace('{{' + k + '}}', v)
+                 'URL': f'{SITE}/snow/', 'SITE': SITE, 'UP': '../', 'NAME': '<a href="./">몇 미터</a>', 'SIZE': '', 'A': '사계절용', 'B': '스노우 타이어', 'HOME': '', 'LINE': '스노우 타이어,<br>눈길에서 먼저 설까요?', 'WHAT': '시속 40km, 한국타이어 시험 기준'}.items(): x = x.replace('{{' + k + '}}', v)
     if '{{' in x: sys.exit('채우지 않은 자리: snow/')
     os.makedirs('dist/snow', exist_ok=True); open('dist/snow/index.html', 'w').write(x)
     return f'{SITE}/snow/'
@@ -136,6 +138,7 @@ def main():
     for f in ('style.css', 'app.js', 'brake.js', 'load.js', 'tires.json', 'og.png', 'og-snow.png'):
         if os.path.exists('public/' + f): shutil.copy('public/' + f, 'dist/' + f)
     if os.path.isdir('public/og'): shutil.copytree('public/og', 'dist/og')
+    open('dist/style.css', 'w').write(REST_CSS)
     open('dist/app.js', 'w').write(stamp(open('public/app.js').read()))
     urls = []
     s0 = '235/55R18'; a = lead(s0) or by[s0][0]; b = next((t for t in sorted(by[s0], key=lambda t: (grade(t, s0), not t['wet'])) if not t['summer'] and grade(t, s0) < grade(a, s0)), rival(a, s0)) # AI 추천 1위와, 더 잘 서는 사계절용
