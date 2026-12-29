@@ -18,7 +18,7 @@
 
 고를 수 있는 타이어, "AI 추천 9번", 추천 1위, 지난 3주 평균, AI가 한 말과 원문 링크가 모두 이 응답에서 나옵니다. 등급은 공단 자료입니다.
 
-**매주 갱신:** [`pages.yml`](.github/workflows/pages.yml)이 월요일 낮 12시(`cron: '0 3 * * 1'`)에 새 자료를 받아 테스트하고 배포합니다. 받은 자료는 `public/tires.json`에 저장해 씁니다.
+**매주 갱신:** [`pages.yml`](.github/workflows/pages.yml)이 매주 월요일(`cron: '0 3 * * 1'`)에 새 자료를 받아 테스트하고 배포합니다. ([12월 28일 예약 실행 기록](https://github.com/jinbumlee95/bitgil/actions/runs/52276447477)) 받은 자료는 `public/tires.json`에 저장해 씁니다.
 
 ## 느림, 오류, 빈 자료 안내
 

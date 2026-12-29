@@ -78,7 +78,7 @@ def risers():
     up = sorted((t for t in T if t['now'] >= 3 and t['now'] - t['was'] >= 1), key=lambda t: t['was'] - t['now'])[:4]
     if not up: return ''
     li = ''.join(f'<li><span><a href="{{{{UP}}}}t/{slug(t["name"])}/">{E(t["name"])}</a><small>지난 3주 평균 {t["was"]:g}번</small></span><b class="g g{mode(t)}">주로 {mode(t)}등급</b><em>{t["now"]}번</em></li>' for t in up)
-    return f'<section id="up"><h2>이번 주 추천이<br>늘어난 타이어</h2><p>{D["week"]} 주에 AI가 말한 횟수예요. 매주 월요일 낮 12시에 다시 세요.</p><ul class="gear up">{li}</ul></section>'
+    return f'<section id="up"><h2>이번 주 추천이<br>늘어난 타이어</h2><p>{D["week"]} 주에 AI가 말한 횟수예요. 매주 월요일에 다시 세요.</p><ul class="gear up">{li}</ul></section>'
 
 def og(path):
     """페이지마다 다른 공유 그림. tools/og.swift가 만들고, 아직 없으면 기본 그림을 쓴다."""
