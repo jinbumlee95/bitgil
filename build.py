@@ -50,9 +50,12 @@ def size_list(s, up):
     return f'<dl class="grades">{out}</dl>'
 
 # 브라우저가 파일을 10분씩 들고 있어서, 내용이 바뀌면 주소도 바뀌게 버전을 붙인다. 새 배포와 예전 파일이 섞이지 않는다.
-CODE = ('style.css', 'app.js', 'brake.js', 'load.js', 'tilt.js', 'tires.json')
-VER = hashlib.sha256(b''.join(open('public/' + f, 'rb').read() for f in CODE)).hexdigest()[:8]
-stamp = lambda x: re.sub(r'''((?:style\.css|(?:app|brake|load|tilt)\.js|tires\.json))(?=["'])''', rf'\1?v={VER}', x)
+VER = hashlib.sha256(open('public/style.css', 'rb').read()).hexdigest()[:8]
+stamp = lambda x: x.replace('style.css"', f'style.css?v={VER}"')
+# 화면 코드와 자료는 첫 HTML에 함께 넣는다. 페이지가 열리면 더 받을 것이 없어, 중간에 끊겨도 밟을 수 있다.
+CODE = '\n'.join(re.sub(r'^import .*\n', '', re.sub(r'^export ', '', open(f'public/{f}.js').read(), flags=re.M), flags=re.M).strip() for f in ('brake', 'load', 'tilt', 'app'))
+if re.search(r'</script|^(import|export)\b', CODE, re.M): sys.exit('첫 HTML에 넣을 수 없는 코드가 있다')
+DATA = open('public/tires.json').read().replace('</', '<\\/')
 # 첫 화면에 필요한 스타일은 첫 HTML에 넣어 바로 그리고, 나머지는 style.css로 받는다.
 FIRST_CSS, REST_CSS = open('public/style.css').read().split('/* 여기까지 첫 HTML에 들어간다 */\n')
 TPL = stamp(open('public/index.html').read().replace('{{CSS}}', FIRST_CSS.strip()))
@@ -92,8 +95,8 @@ def page(path, title, desc, name, s, a, b, extra):
                  'SIZEOPT': f'<option>{s}</option>', 'AOPT': f'<option>{E(a["name"])}</option>', 'BOPT': f'<option>{E(b["name"])}</option>',
                  'HOME': '' if path else ' data-home="1"',
                  'LINE': 'AI 추천 타이어 둘,<br>빗길에서 누가 먼저 설까요?', 'WHAT': E(what(a, b, s)), 'SAID': said(a, s) + said(b, s), 'EXTRA': extra, 'WEEK': D['week']}.items(): x = x.replace('{{' + k + '}}', v)
-    if '{{' in x: sys.exit('채우지 않은 자리: ' + path)
-    os.makedirs('dist/' + path, exist_ok=True); open(f'dist/{path}index.html', 'w').write(re.sub(r'<!--/?\w+-->', '', x))
+    if '{{' in x.replace('{{DATA}}', '').replace('{{CODE}}', ''): sys.exit('채우지 않은 자리: ' + path)
+    os.makedirs('dist/' + path, exist_ok=True); open(f'dist/{path}index.html', 'w').write(re.sub(r'<!--/?\w+-->', '', x).replace('{{DATA}}', DATA).replace('{{CODE}}', CODE))
     return f'{SITE}/{quote(path)}'
 
 GEAR = [ # 눈길에서 쓸 수 있는지: 등급 색, 판정, 이름, 한 줄 안내
@@ -119,14 +122,22 @@ def snow_page():
 <footer><p>한국타이어가 시속 40km 눈길에서 시험한 거리예요. 실제로는 차와 노면, 기온에 따라 달라요.</p>
 <p>출처: GenRank.com({w["week"]} 주), <a href="https://www.newsis.com/view/NISX20261224_0003922942">한국타이어 시험(뉴시스)</a>, <a href="https://inews24.com/view/2015902">눈길 표시(아이뉴스24)</a>, <a href="https://ownersmanual.hyundai.com/full_webhelp/DN8HEV/2026/ko_KR/id6d1ea5987c0.html">체인(현대차 설명서)</a></p></footer>'''
     x = TPL
-    for k, v in {'set': '<span>시속 40km</span>', 'pick': pick, 'why': why}.items():
+    for k, v in {'set': '<span>시속 40km</span>', 'pick': pick, 'why': why, 'data': ''}.items():
         x, c = re.subn(f'<!--{k}-->.*?<!--/{k}-->', lambda m: v, x, flags=re.S)
         if c != 1: sys.exit('눈길 화면 자리 없음: ' + k)
     for k, v in {'OG': 'og-snow.png', 'MODE': 'snow', 'NAV': nav('../', True), 'TITLE': '눈길 몇 미터 | 스노우 타이어와 사계절 타이어, 어느 쪽이 먼저 설까', 'DESC': '시속 40km 눈길에서 브레이크를 밟아 보세요. 스노우 타이어와 사계절용의 차이, 올웨더와 스노체인을 눈길에서 써도 되는지 알려 줘요.',
                  'URL': f'{SITE}/snow/', 'SITE': SITE, 'UP': '../', 'NAME': '<a href="./">몇 미터</a>', 'SIZE': '', 'A': '사계절용', 'B': '스노우 타이어', 'HOME': '', 'LINE': '스노우 타이어,<br>눈길에서 먼저 설까요?', 'WHAT': '시속 40km, 한국타이어 시험 기준'}.items(): x = x.replace('{{' + k + '}}', v)
-    if '{{' in x: sys.exit('채우지 않은 자리: snow/')
-    os.makedirs('dist/snow', exist_ok=True); open('dist/snow/index.html', 'w').write(x)
+    if '{{' in x.replace('{{CODE}}', ''): sys.exit('채우지 않은 자리: snow/')
+    os.makedirs('dist/snow', exist_ok=True); open('dist/snow/index.html', 'w').write(x.replace('{{CODE}}', CODE))
     return f'{SITE}/snow/'
+
+def help_list():
+    """화면이 안 될 때 나오는 말. 화면과 같은 말을 load.js의 SAY에서 읽어 온다."""
+    js = open('public/load.js').read(); say = dict(re.findall(r"^  (\w+): '([^']+)'", js, re.M)); say['status'] = re.search(r'status: .*?`([^`]+)`', js)[1].replace('${code}', '503')
+    again = f'“{say["retry"]}”를 눌러 주세요.'
+    rows = [('2.5초 넘게 느릴 때', say['slow'], '기다리면 이어서 받아요.'), ('12초가 넘을 때', say['late'], again), ('인터넷이 끊겼을 때', say['offline'], again), ('서버 오류일 때', say['status'], again),
+            ('자료가 깨졌을 때', say['broken'], again), ('추천 타이어가 없을 때', say['empty'], again), ('기울기를 못 읽을 때', '기울기를 못 읽었어요. 버튼으로 밟아요', '노란 버튼으로 밟으면 돼요.')]
+    return '<details><summary>화면이 안 될 때</summary><p class="tip">타이어 자료는 이 페이지에 들어 있어, 한 번 열면 인터넷이 끊겨도 밟을 수 있어요. 자료가 비었거나 오래됐을 때만 새로 받고, 안 되면 이렇게 알려요.</p><dl class="help">' + ''.join(f'<dt>{a}</dt><dd>“{E(b)}” {c}</dd>' for a, b, c in rows) + '</dl></details>'
 
 def rival(t, s):
     """같은 크기에서 등급이 다른, 가장 자주 추천된 제품"""
@@ -135,14 +146,13 @@ def rival(t, s):
 
 def main():
     shutil.rmtree('dist', ignore_errors=True); os.makedirs('dist')
-    for f in ('style.css', 'app.js', 'brake.js', 'load.js', 'tilt.js', 'tires.json', 'og.png', 'og-snow.png'):
+    for f in ('tires.json', 'og.png', 'og-snow.png'):
         if os.path.exists('public/' + f): shutil.copy('public/' + f, 'dist/' + f)
     if os.path.isdir('public/og'): shutil.copytree('public/og', 'dist/og')
     open('dist/style.css', 'w').write(REST_CSS)
-    open('dist/app.js', 'w').write(stamp(open('public/app.js').read()))
     urls = []
     s0 = '235/55R18'; a = lead(s0) or by[s0][0]; b = next((t for t in sorted(by[s0], key=lambda t: (grade(t, s0), not t['wet'])) if not t['summer'] and grade(t, s0) < grade(a, s0)), rival(a, s0)) # AI 추천 1위와, 더 잘 서는 사계절용
-    links = '<section class="index"><details><summary>크기별로 보기</summary><p class="links">' + ' '.join(f'<a href="s/{sslug(s)}/">{s}</a>' for s in sorted(PAGED, key=lambda s: -len(by[s]))[:24]) + '</p></details><details><summary>타이어별로 보기</summary><p class="links">' + ' '.join(f'<a href="t/{slug(t["name"])}/">{E(t["name"])}</a>' for t in T) + '</p></details></section>'
+    links = '<section class="index"><details><summary>크기별로 보기</summary><p class="links">' + ' '.join(f'<a href="s/{sslug(s)}/">{s}</a>' for s in sorted(PAGED, key=lambda s: -len(by[s]))[:24]) + '</p></details><details><summary>타이어별로 보기</summary><p class="links">' + ' '.join(f'<a href="t/{slug(t["name"])}/">{E(t["name"])}</a>' for t in T) + '</p></details>' + help_list() + '</section>'
     urls.append(page('', '빗길 몇 미터 | AI 추천 1위 타이어, 빗길에서 먼저 설까', 'AI가 가장 많이 추천한 타이어를 빗길에 달리게 하고 브레이크를 밟아 보세요. 내 타이어 크기의 공식 젖은 노면 등급으로 몇 미터 더 밀리는지 보여줘요.', '몇 미터', s0, a, b, links))
     urls.append(snow_page())
     for t in T:

@@ -21,7 +21,6 @@
 {{CSS}}
 </style>
 <link rel="stylesheet" href="{{UP}}style.css">
-<script type="module" src="{{UP}}app.js"></script>
 </head>
 <body data-size="{{SIZE}}" data-a="{{A}}" data-b="{{B}}" data-mode="{{MODE}}"{{HOME}}>
 <main>
@@ -45,7 +44,7 @@
 </div>
 </div>
 <div class="why"><!--why-->
-<p id="stale" role="status" hidden></p>
+<div id="stale" role="status" hidden></div>
 <p id="mine-now" hidden></p>
 <section id="next" hidden>
 <h2 id="next-h"></h2>
@@ -71,8 +70,13 @@
 <footer>
 <p>등급별 최소 제동력으로 어림한 거리예요. 실제로는 차와 노면, 닳은 정도에 따라 달라요.</p>
 <p>출처: GenRank.com(<span id="week">{{WEEK}}</span> 주), <a href="https://www.data.go.kr/data/15045272/fileData.do">한국에너지공단</a>(2026-04-20), <a href="https://www.hankooktire.com/kr/ko/help-support/warranty/labeling.html">한국타이어 등급 안내</a>. 겨울용은 젖은 노면 자료가 적어 뺐어요.</p>
+<p>자료는 매주 월요일에 바꿔요. 새 자료를 못 받은 주에는 지난 자료를 쓰고 화면에 알려요.</p>
 </footer>
 <!--/why--></div>
 </main>
+<!--data--><script type="application/json" id="data">{{DATA}}</script><!--/data-->
+<script type="module">
+{{CODE}}
+</script>
 </body>
 </html>

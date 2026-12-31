@@ -1,12 +1,16 @@
 """GenRank API에서 자동차 타이어 질문과 답을 받아 data/genrank.json에 저장한다(호출 2번).
 키는 환경 변수 GENRANK_API_KEY에서만 읽는다. 답변 원문은 레포에 올리지 않는다."""
-import json, os, sys, urllib.request
+import json, os, sys, time, urllib.request
 BASE = 'https://www.genrank.com/api/v2'
 
 def get(path, key):
     req = urllib.request.Request(BASE + path, headers={'Authorization': 'Bearer ' + key, 'User-Agent': 'bitgil'})
-    with urllib.request.urlopen(req, timeout=30) as r:
-        return json.load(r)
+    for wait in (20, 60, None): # 늦거나 오류가 나면 두 번 더 받아 본다. 끝내 못 받으면 배포를 멈춰 지난 자료가 그대로 남는다.
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r: return json.load(r)
+        except (OSError, ValueError) as e:
+            if wait is None: raise
+            print('다시 받기:', type(e).__name__); time.sleep(wait)
 
 def main():
     key = os.environ.get('GENRANK_API_KEY', '').strip()

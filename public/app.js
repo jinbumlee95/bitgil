@@ -1,5 +1,5 @@
 import { stopDistance, gradeOf, verdict, along, timeFor, SNOW } from './brake.js';
-import { loadOnScreen, isStale } from './load.js'; // 느림·실패·빈 자료 안내
+import { inside, loadOnScreen, renew, isStale } from './load.js'; // 첫 HTML의 자료, 느림·오류·빈 자료 안내
 import { canTilt, listen } from './tilt.js'; // 폰을 앞으로 기울여 밟기
 const $ = (s) => document.querySelector(s);
 const el = (t, p = {}, ...k) => { const n = Object.assign(document.createElement(t), p); n.append(...k); return n; };
@@ -293,18 +293,28 @@ function bind() {
   $('#mine-cal').addEventListener('click', calendar);
 }
 
+let running = false, asked = false; // 그리기와 새 자료 찾기는 한 번만 시작한다
 const go = () => requestAnimationFrame((t) => { now = t / 1000; from = now; arm(); draw(t); });
+const FILE = new URL('tires.json', document.querySelector('link[rel=stylesheet]').href);
 async function start() {
-  D = await loadOnScreen(new URL('tires.json', import.meta.url), { box: $('#fail'), button: $('#pedal'), retry: start });
-  if (!D) return;
+  D = inside($('#data').textContent) ?? await loadOnScreen(FILE, { box: $('#fail'), button: $('#pedal'), retry: start });
+  if (D) show();
+}
+// 자료가 오래됐으면 달리는 동안 새 자료를 찾아본다. 밟는 중에는 화면을 바꾸지 않는다.
+async function refresh() {
+  const d = await renew(FILE, D.week, { box: $('#stale'), retry: refresh });
+  if (!d) return;
+  if (state === 'run' && !touched) { D = d; show(); } else { $('#stale').textContent = `${d.week} 주 자료가 나왔어요. 새로 열면 보여요.`; $('#stale').hidden = false; }
+}
+function show() {
   const n = {}, m = store.get(); for (const t of D.tires) for (const s of Object.keys(t.sizes)) n[s] = (n[s] ?? 0) + 1;
   if (m && n[m.size] > 1 && !here.has('s') && base.home) { size = m.size; if (m.tire) { pair[0] = m.tire; if (pair[1] === m.tire) pair[1] = base.a; } }
   if (!(n[size] > 1)) { size = base.size; pair = [base.a, base.b]; }
   $('#size').replaceChildren(...Object.keys(n).filter((s) => n[s] > 1).sort((a, b) => a.slice(-2) - b.slice(-2) || a.localeCompare(b)).map((s) => el('option', { value: s, textContent: s, selected: s === size })));
   $('#kmh').value = kmh; $('#week').textContent = D.week;
-  if (isStale(D.week)) { $('#stale').textContent = `${D.week} 주 자료예요. 새 자료를 기다리고 있어요.`; $('#stale').hidden = false; }
   fill(); mine();
-  go();
+  if (!running) { running = true; go(); }
+  if (isStale(D.week) && !asked) { asked = true; refresh(); }
 }
 // 도로가 화면에서 벗어나면 사파리 막대 뒤의 색도 밝게 바꾼다.
 new IntersectionObserver(([e]) => document.body.classList.toggle('below', !e.isIntersecting)).observe($('.road'));
